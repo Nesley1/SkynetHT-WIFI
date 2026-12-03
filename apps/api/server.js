@@ -1,4 +1,5 @@
 import { createServer } from "node:http";
+import { isIP } from "node:net";
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { getRouterStatus, isRouterConfigured } from "./router.js";
@@ -273,7 +274,7 @@ const server = createServer(async (req, res) => {
       const ip = String(body.ip || "").trim();
       if (!/^Sky-[A-Za-z0-9-]{6,80}$/.test(username)
           || !/^(?:[0-9A-F]{2}:){5}[0-9A-F]{2}$/.test(mac)
-          || !/^(?:\\d{1,3}\\.){3}\\d{1,3}$/.test(ip)) {
+          || isIP(ip) !== 4) {
         res.writeHead(400, { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" });
         res.end("DENY");
         return;
@@ -882,7 +883,7 @@ const server = createServer(async (req, res) => {
       const user = await requireUser(req, res, origin, true);
       if (!user) return;
       const secret = MIKROTIK_HOTSPOT_WEBHOOK_SECRET;
-      const publicApiBase = String(process.env.PUBLIC_API_BASE_URL || "").replace(/\\/$/, "");
+      const publicApiBase = String(process.env.PUBLIC_API_BASE_URL || "https://skynetht-wifi-api.onrender.com").replace(/\/$/, "");
       let apiUrl;
       try { apiUrl = new URL(publicApiBase); } catch { apiUrl = null; }
       if (!secret || secret.length < 32 || !apiUrl || apiUrl.protocol !== "https:") {
@@ -897,7 +898,7 @@ const server = createServer(async (req, res) => {
         '  :if (($response->"data") = "ALLOW") do={ :set allowed true }',
         '} on-error={ :set allowed false }',
         ':if (!$allowed) do={ /ip hotspot active remove [find where user=$user and mac-address=$"mac-address"] }',
-      ].join("\\n");
+      ].join("\n");
       send(res, 200, { script, instructions: "Add this script to on-login on the HotSpot user profile used by voucher accounts. Keep the webhook key private; regenerate it if exposed." }, origin);
       return;
     }
