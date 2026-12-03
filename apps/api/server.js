@@ -215,7 +215,11 @@ const server = createServer(async (req, res) => {
       let bucket = "api";
       let limit = 300;
       let windowMs = 15 * 60 * 1000;
-      if (url.pathname === "/webhooks/tranzak") {
+      if (url.pathname === "/router/hotspot-login") {
+        bucket = "hotspot-login";
+        limit = 1200;
+        windowMs = 60 * 1000;
+      } else if (url.pathname === "/webhooks/tranzak") {
         bucket = "tranzak-webhook";
         limit = 120;
         windowMs = 60 * 1000;
