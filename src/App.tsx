@@ -714,7 +714,7 @@ export default function App() {
 
       {mode === "customer" ? (
         <main className="customer-page">
-          {promotionVisible && promotion.active && promotion.imageUrl && <div className="promotion-modal-backdrop" role="presentation"><section className="promotion-modal" role="dialog" aria-modal="true" aria-labelledby="promotion-modal-title"><button className="promotion-modal-close" type="button" aria-label="Fermer la promotion" onClick={closePromotion}><X size={21}/></button><img src={promotion.imageUrl} alt={promotion.title || "Affiche promotionnelle Skynet Wi-Fi"}/><div className="promotion-modal-copy">{promotion.title && <h2 id="promotion-modal-title">{promotion.title}</h2>}{promotion.description && <p>{promotion.description}</p>}</div></section></div>}
+          {promotionVisible && promotion.active && promotion.imageUrl && <div className="promotion-modal-backdrop" role="presentation"><section className="promotion-modal" role="dialog" aria-modal="true" aria-label={promotion.title || "Promotion Skynet Wi-Fi"}><button className="promotion-modal-close" type="button" aria-label="Fermer la promotion" onClick={closePromotion}><X size={21}/></button><img src={promotion.imageUrl} alt={promotion.title || "Affiche promotionnelle Skynet Wi-Fi"}/><div className="promotion-modal-copy">{promotion.title && <h2 id="promotion-modal-title">{promotion.title}</h2>}{promotion.description && <p>{promotion.description}</p>}</div></section></div>}
           <section className={`hero ${customerView !== "home" ? "hidden-customer-view" : ""}`}>
             <div className="hero-copy">
               <div className="eyebrow"><span className="eyebrow-line" /> INTERNET HAUT DÉBIT À GONAÏVES</div>
