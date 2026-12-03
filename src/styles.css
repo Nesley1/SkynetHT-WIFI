@@ -771,8 +771,8 @@
 
 
 /* Automatic payment mobile-data guidance */
-.automatic-payment-notice{margin:12px 0 16px;padding:13px 15px;border:1px solid rgba(255,190,92,.38);border-left:4px solid #f2ad45;border-radius:10px;background:rgba(242,173,69,.09);color:#dbe8f4;font-size:12px;line-height:1.6}
-.automatic-payment-notice>b{display:block;margin-bottom:5px;color:#ffd18a;font-size:13px}
-.automatic-payment-notice p{margin:5px 0}
-.automatic-payment-notice strong{color:#fff}
-.automatic-payment-notice .automatic-payment-unavailable{margin-top:9px;padding-top:8px;border-top:1px solid rgba(255,190,92,.2);color:#ffd18a;font-weight:700}
+.automatic-payment-notice{margin:12px 0 16px;padding:13px 15px;border:1px solid #e8bd72;border-left:4px solid #c47a16;border-radius:10px;background:#fff7e8;color:#49351c;font-size:12px;line-height:1.65}
+.automatic-payment-notice>b{display:block;margin-bottom:5px;color:#75420b;font-size:13px;font-weight:800}
+.automatic-payment-notice p{margin:5px 0;color:#49351c}
+.automatic-payment-notice strong{color:#38250f;font-weight:800}
+.automatic-payment-notice .automatic-payment-unavailable{margin-top:9px;padding-top:8px;border-top:1px solid #e8d3ad;color:#7b3f0b;font-weight:800}
