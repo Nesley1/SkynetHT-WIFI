@@ -10,6 +10,7 @@ const ALLOWED_ORIGIN = process.env.ALLOWED_ORIGIN || "https://skynetht-wifi.verc
 // Automatic Tranzak checkout, webhooks, and reconciliation stay gated until the hotspot is verified.
 const WIFI_PAYMENTS_ENABLED = process.env.WIFI_PAYMENTS_ENABLED === "true";
 const TRANZAK_API_URL = "https://api.tranzak.co/api/gateway/v1";
+const MIKROTIK_HOTSPOT_WEBHOOK_SECRET = process.env.MIKROTIK_HOTSPOT_WEBHOOK_SECRET || "";
 
 const supabase = SUPABASE_URL && SUPABASE_SERVICE_ROLE_KEY
   ? createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
@@ -255,6 +256,48 @@ const server = createServer(async (req, res) => {
       }, origin);
       return;
     }
+    if (req.method === "POST" && url.pathname === "/router/hotspot-login") {
+      const suppliedSecret = String(req.headers["x-skynet-hotspot-key"] || "");
+      const expectedSecret = MIKROTIK_HOTSPOT_WEBHOOK_SECRET;
+      const validSecret = expectedSecret.length >= 32
+        && suppliedSecret.length === expectedSecret.length
+        && timingSafeEqual(Buffer.from(suppliedSecret), Buffer.from(expectedSecret));
+      if (!validSecret || !supabase) {
+        res.writeHead(403, { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" });
+        res.end("DENY");
+        return;
+      }
+      const body = await readBody(req);
+      const username = String(body.username || "").trim();
+      const mac = String(body.mac || "").trim().toUpperCase();
+      const ip = String(body.ip || "").trim();
+      if (!/^Sky-[A-Za-z0-9-]{6,80}$/.test(username)
+          || !/^(?:[0-9A-F]{2}:){5}[0-9A-F]{2}$/.test(mac)
+          || !/^(?:\\d{1,3}\\.){3}\\d{1,3}$/.test(ip)) {
+        res.writeHead(400, { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" });
+        res.end("DENY");
+        return;
+      }
+      try {
+        const { data, error } = await supabase.rpc("register_wifi_ticket_device", {
+          p_router_username: username,
+          p_mac_address: mac,
+          p_client_ip: ip,
+        });
+        if (error) throw error;
+        const result = Array.isArray(data) ? data[0] : data;
+        const allowed = result?.allowed === true;
+        res.writeHead(200, { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" });
+        res.end(allowed ? "ALLOW" : "DENY");
+        return;
+      } catch (error) {
+        console.error("HotSpot device registration failed:", error?.message || error);
+        res.writeHead(503, { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" });
+        res.end("DENY");
+        return;
+      }
+    }
+
     if (req.method === "POST" && url.pathname === "/webhooks/tranzak") {
       if (!WIFI_PAYMENTS_ENABLED) { send(res, 503, { error: "WIFI_PAYMENTS_DISABLED" }); return; }
       const secret = process.env.TRANZAK_WEBHOOK_SECRET;
@@ -840,7 +883,7 @@ const server = createServer(async (req, res) => {
       if (!user) return;
       const { data, error } = await supabase
         .from("wifi_tickets")
-        .select("id,user_id,plan_id,payment_id,router_username,status,max_devices,issued_at,activated_at,expires_at,created_at,wifi_plans(name,code,duration_seconds,starts_on_first_login)")
+        .select("id,user_id,plan_id,payment_id,router_username,status,max_devices,issued_at,activated_at,expires_at,created_at,wifi_plans(name,code,duration_seconds,starts_on_first_login),wifi_ticket_devices(id,mac_address,first_seen_at,last_seen_at,last_ip,is_active,released_at)")
         .order("created_at", { ascending: false })
         .limit(100);
       if (error) throw error;
@@ -857,6 +900,26 @@ const server = createServer(async (req, res) => {
       const user = await requireUser(req, res, origin, true);
       if (!user) return;
       const body = await readBody(req);
+      if (body.releaseDeviceId !== undefined) {
+        const deviceId = String(body.releaseDeviceId || "");
+        if (!/^[0-9a-f-]{36}$/i.test(deviceId)) {
+          send(res, 400, { error: "INVALID_DEVICE_ID" }, origin);
+          return;
+        }
+        const { data: device, error: deviceError } = await supabase.from("wifi_ticket_devices")
+          .update({ is_active: false, released_at: new Date().toISOString() })
+          .eq("id", deviceId).eq("ticket_id", ticketUpdateId).eq("is_active", true)
+          .select("id,mac_address")
+          .maybeSingle();
+        if (deviceError) throw deviceError;
+        if (!device) {
+          send(res, 404, { error: "ACTIVE_DEVICE_NOT_FOUND" }, origin);
+          return;
+        }
+        await recordAdminAction(user, "wifi_ticket_device_released", "wifi_ticket", ticketUpdateId, { device_id: device.id, mac_address: device.mac_address });
+        send(res, 200, { released: true, device }, origin);
+        return;
+      }
       const updates = { updated_at: new Date().toISOString() };
       if (body.status !== undefined) {
         if (!["created", "blocked", "revoked"].includes(body.status)) {
