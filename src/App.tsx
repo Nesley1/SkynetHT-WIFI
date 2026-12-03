@@ -220,7 +220,7 @@ export default function App() {
       return;
     }
     const { data, error: loadError } = await supabase.from("wifi_plans")
-      .select("id,code,name,duration_seconds,price,currency,is_active,display_order,upload_speed_mbps,download_speed_mbps,starts_on_first_login")
+      .select("id,code,name,duration_seconds,max_devices,price,currency,is_active,display_order,upload_speed_mbps,download_speed_mbps,starts_on_first_login")
       .eq("is_active", true).order("display_order", { ascending: true });
     if (loadError) setCatalogError(loadError.message);
     else {
