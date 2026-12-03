@@ -760,7 +760,7 @@ const server = createServer(async (req, res) => {
       }
       const { data, error } = await supabase.from("wifi_plans").update(updates)
         .eq("id", planUpdateMatch[1])
-        .select("id,code,name,duration_seconds,price,currency,is_active,display_order,upload_speed_mbps,download_speed_mbps,starts_on_first_login")
+        .select("id,code,name,duration_seconds,price,currency,max_devices,is_active,display_order,upload_speed_mbps,download_speed_mbps,starts_on_first_login")
         .single();
       if (error) throw error;
       await recordAdminAction(user, "wifi_plan_updated", "wifi_plan", data.id, updates);
