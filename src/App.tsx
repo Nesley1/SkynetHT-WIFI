@@ -306,7 +306,7 @@ export default function App() {
         api<{ plans: Plan[] }>("/api/admin/plans"),
         api<{globalDiscount:number;discounts:{user_id:string;percent:number;enabled:boolean}[];notices:{id:string;scope:string;user_id:string|null;reason:string;active:boolean;created_at:string}[]}>("/api/admin/customer-benefits"),
         api<PaymentOptions["manual"]>("/api/admin/manual-payment-settings"),
-        api<{ promotion: PromotionSettings }>("/api/admin/promotion"),
+        api<{ promotion: PromotionSettings }>("/api/admin/promotion").catch(() => ({ promotion: { id: null, title: "", description: "", active: false, imageUrl: null } })),
       ]);
       setSummary(s); setCustomers(c.customers); setPayments(p.payments); setTickets(t.tickets); setAdminPlans(pl.plans);
       setGlobalDiscount(String(benefits.globalDiscount || 0)); setIndividualDiscounts(benefits.discounts); setServiceNotices(benefits.notices);
