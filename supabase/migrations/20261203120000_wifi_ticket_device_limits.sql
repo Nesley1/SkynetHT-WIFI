@@ -66,6 +66,6 @@ before insert on public.wifi_tickets
 for each row execute function public.set_wifi_ticket_device_limit();
 
 comment on column public.wifi_plans.max_devices is
-  'Maximum distinct devices allowed by this plan; enforced when router device registration is integrated.';
+  'Maximum distinct devices allowed by this plan; enforced by the RouterOS HotSpot login callback when the profile hook is installed.';
 comment on column public.wifi_tickets.max_devices is
-  'Device allowance snapshot for this ticket; admins may raise it without changing ticket expiry.';
+  'Device allowance snapshot for this ticket; admins may change it without changing ticket expiry.';
