@@ -82,17 +82,17 @@
 .payment-method-choice{position:relative;display:flex;min-height:126px;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:15px 12px;border:1px solid rgba(148,178,207,.22);border-radius:16px;background:rgba(14,31,49,.72);color:#eaf4ff;cursor:pointer;transition:border-color .18s,background .18s,transform .18s}
 .payment-method-choice:hover{border-color:rgba(89,202,244,.65);transform:translateY(-1px)}
 .payment-method-choice.selected{border:2px solid #49c8f2;background:rgba(35,137,184,.16);box-shadow:0 0 0 3px rgba(73,200,242,.1)}
-.payment-brand-logo{display:flex;align-items:center;justify-content:center;width:154px;height:58px;border-radius:10px;overflow:hidden;font-family:Arial,sans-serif;box-shadow:0 5px 14px rgba(0,0,0,.18)}
-.moncash-brand{gap:9px;background:#ed1c24;color:#fff}
-.moncash-symbol{display:grid;place-items:center;width:38px;height:38px;border:2px solid #fff;border-radius:50%;font-size:18px;line-height:1;padding-left:3px}
+.payment-brand-logo{display:flex;align-items:center;justify-content:center;width:112px;height:42px;border-radius:8px;overflow:hidden;font-family:Arial,sans-serif;box-shadow:0 3px 9px rgba(0,0,0,.14)}
+.moncash-brand{gap:6px;background:#ed1c24;color:#fff}
+.moncash-symbol{display:grid;place-items:center;width:27px;height:27px;border:1.5px solid #fff;border-radius:50%;font-size:13px;line-height:1;padding-left:2px}
 .moncash-wordmark{display:flex;flex-direction:column;align-items:flex-start;line-height:.92}
-.moncash-wordmark b{font-size:21px;letter-spacing:.2px}.moncash-wordmark strong{font-size:18px;font-weight:500}
+.moncash-wordmark b{font-size:16px;letter-spacing:.2px}.moncash-wordmark strong{font-size:14px;font-weight:500}
 .natcash-brand{background:#f58220}
-.natcash-wordmark{font-size:27px;letter-spacing:-1.3px;font-weight:800}
+.natcash-wordmark{font-size:21px;letter-spacing:-1px;font-weight:800}
 .natcash-wordmark b{color:#fff}.natcash-wordmark strong{color:#073b73}
 .payment-choice-caption{font-size:13px;font-weight:700;color:#eaf4ff}
 .payment-choice-check{position:absolute;right:10px;top:10px;color:#5bd4ff}
-@media(max-width:420px){.payment-method-choices{gap:9px}.payment-method-choice{min-height:112px;padding:10px 6px}.payment-brand-logo{width:128px;height:50px}.moncash-wordmark b{font-size:18px}.moncash-wordmark strong{font-size:16px}.natcash-wordmark{font-size:24px}}
+@media(max-width:420px){.payment-method-choices{gap:9px}.payment-method-choice{min-height:112px;padding:10px 6px}.payment-brand-logo{width:96px;height:36px}.moncash-symbol{width:23px;height:23px;font-size:11px}.moncash-wordmark b{font-size:14px}.moncash-wordmark strong{font-size:12px}.natcash-wordmark{font-size:18px}}
 
 
 /* Customer account navigation and profile */
@@ -768,3 +768,11 @@
 .device-support-note b{color:#176fae;margin-right:4px}
 @keyframes promotion-pop-in{from{opacity:0;transform:translateY(10px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
 @media(max-width:600px){.promotion-modal-backdrop{padding:10px}.promotion-modal{border-radius:14px}.promotion-modal>img{max-height:74dvh}.promotion-modal-copy{padding:13px 15px 16px}.promotion-modal-copy h2{font-size:17px}}
+
+
+/* Automatic payment mobile-data guidance */
+.automatic-payment-notice{margin:12px 0 16px;padding:13px 15px;border:1px solid rgba(255,190,92,.38);border-left:4px solid #f2ad45;border-radius:10px;background:rgba(242,173,69,.09);color:#dbe8f4;font-size:12px;line-height:1.6}
+.automatic-payment-notice>b{display:block;margin-bottom:5px;color:#ffd18a;font-size:13px}
+.automatic-payment-notice p{margin:5px 0}
+.automatic-payment-notice strong{color:#fff}
+.automatic-payment-notice .automatic-payment-unavailable{margin-top:9px;padding-top:8px;border-top:1px solid rgba(255,190,92,.2);color:#ffd18a;font-weight:700}
