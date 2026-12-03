@@ -13,7 +13,7 @@ const API_URL = (import.meta.env.VITE_API_URL || "https://skynetht-wifi-api.onre
 const AUTH_REDIRECT_URL = "https://skynetht-wifi.vercel.app";
 type Section = "overview" | "customers" | "tickets" | "payments" | "plans" | "benefits" | "reports" | "settings";
 type Plan = {
-  id: string; code: string; name: string; duration_seconds: number;
+  id: string; code: string; name: string; duration_seconds: number; max_devices: number;
   price: number | null; currency: "HTG" | "USD"; is_active: boolean;
   display_order: number; upload_speed_mbps?: number | null;
   download_speed_mbps?: number | null; starts_on_first_login: boolean;
@@ -671,7 +671,7 @@ export default function App() {
             {catalogError ? <div className="panel error-panel">{catalogError} <button className="button button-outline" onClick={loadPlans}>Réessayer</button></div> : catalogLoading ? <div className="panel empty-table">Chargement des forfaits…</div> : activePlans.length === 0 ? <div className="panel empty-table">Aucun forfait actif pour le moment.</div> : <div className="plan-grid">
               {activePlans.map((plan)=><button key={plan.id} className={`plan-card ${selectedPlan===plan.id?"selected":""}`} onClick={()=>setSelectedPlan(plan.id)}>
                 {plan.code==="SKY-7D"&&<span className="popular-tag">POPULAIRE</span>}
-                <span className="plan-icon"><Clock3 size={21}/></span><strong>{plan.name}</strong><span className="plan-duration">{formatDuration(plan.duration_seconds)}</span><p className={`plan-price ${plan.price==null?"pending":""}`}>{plan.price==null?"Tarif en attente de validation":money(Number(plan.price)*(1-(session?customerDiscount.percent:0)/100),plan.currency)}</p>{session&&customerDiscount.percent>0&&<small className="field-help">Rabais de {customerDiscount.percent}% inclus</small>}<span className="plan-select">{selectedPlan===plan.id?<><Check size={14}/> Sélectionné</>:"Choisir ce forfait"}</span>
+                <span className="plan-icon"><Clock3 size={21}/></span><strong>{plan.name}</strong><span className="plan-duration">{formatDuration(plan.duration_seconds)}</span><small className="field-help">{plan.max_devices} appareil{plan.max_devices>1?"s":""} inclus</small><p className={`plan-price ${plan.price==null?"pending":""}`}>{plan.price==null?"Tarif en attente de validation":money(Number(plan.price)*(1-(session?customerDiscount.percent:0)/100),plan.currency)}</p>{session&&customerDiscount.percent>0&&<small className="field-help">Rabais de {customerDiscount.percent}% inclus</small>}<span className="plan-select">{selectedPlan===plan.id?<><Check size={14}/> Sélectionné</>:"Choisir ce forfait"}</span>
               </button>)}
             </div>}
             <div className="purchase-strip"><div className="purchase-icon"><Ticket size={22}/></div><div><b>Prêt à faire votre demande ?</b><span>Un ticket est délivré après vérification du paiement.</span></div><button className="button button-primary" disabled={!chosenPlan||chosenPlan.price==null||Number(chosenPlan.price)<=0} onClick={startPurchase}>Continuer <ArrowRight size={16}/></button></div>
