@@ -878,6 +878,30 @@ const server = createServer(async (req, res) => {
       return;
     }
 
+    if (req.method === "GET" && url.pathname === "/api/admin/router/hotspot-script") {
+      const user = await requireUser(req, res, origin, true);
+      if (!user) return;
+      const secret = MIKROTIK_HOTSPOT_WEBHOOK_SECRET;
+      const publicApiBase = String(process.env.PUBLIC_API_BASE_URL || "").replace(/\\/$/, "");
+      let apiUrl;
+      try { apiUrl = new URL(publicApiBase); } catch { apiUrl = null; }
+      if (!secret || secret.length < 32 || !apiUrl || apiUrl.protocol !== "https:") {
+        send(res, 503, { error: "HOTSPOT_DEVICE_TRACKING_NOT_CONFIGURED", required: ["MIKROTIK_HOTSPOT_WEBHOOK_SECRET (32+ characters)", "PUBLIC_API_BASE_URL (HTTPS API URL)"] }, origin);
+        return;
+      }
+      const script = [
+        ':local allowed false',
+        ':local payload ("{\\\"username\\\":\\\"".$user."\\\",\\\"mac\\\":\\\"".$"mac-address"."\\\",\\\"ip\\\":\\\"".$address."\\\"}")',
+        ':do {',
+        '  :local response [/tool fetch url="' + apiUrl.origin + '/router/hotspot-login" http-method=post http-header-field=("Content-Type: application/json,X-Skynet-Hotspot-Key: ' + secret + '") http-data=$payload output=user as-value]',
+        '  :if (($response->"data") = "ALLOW") do={ :set allowed true }',
+        '} on-error={ :set allowed false }',
+        ':if (!$allowed) do={ /ip hotspot active remove [find where user=$user and mac-address=$"mac-address"] }',
+      ].join("\\n");
+      send(res, 200, { script, instructions: "Add this script to on-login on the HotSpot user profile used by voucher accounts. Keep the webhook key private; regenerate it if exposed." }, origin);
+      return;
+    }
+
     if (req.method === "GET" && url.pathname === "/api/admin/tickets") {
       const user = await requireUser(req, res, origin, true);
       if (!user) return;
