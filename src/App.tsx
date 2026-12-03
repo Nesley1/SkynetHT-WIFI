@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { supabase, isSupabaseConfigured } from "./lib/supabase";
 import {
-  ArrowLeft, ArrowRight, CalendarClock, Check, CheckCircle2, Clock3,
+  ArrowLeft, ArrowRight, CalendarClock, Check, CheckCircle2, Clock3, Code, Copy,
   CreditCard, Download, Gauge, Globe2, LayoutDashboard, LockKeyhole,
   LogOut, Menu, Plus, Radio, RefreshCw, Search, Settings, ShieldCheck,
   Signal, Ticket, Users, UserRound, ClipboardList, FileText, KeyRound, Wallet, Wifi, X, Zap, Ban, Printer,
