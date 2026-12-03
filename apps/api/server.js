@@ -2,7 +2,7 @@ import { createServer } from "node:http";
 import { isIP } from "node:net";
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
-import { getRouterStatus, isRouterConfigured } from "./router.js";
+import { disconnectHotspotDevice, getRouterStatus, isRouterConfigured } from "./router.js";
 
 const PORT = Number(process.env.PORT || 10000);
 const SUPABASE_URL = process.env.SUPABASE_URL;
@@ -931,6 +931,30 @@ const server = createServer(async (req, res) => {
           send(res, 400, { error: "INVALID_DEVICE_ID" }, origin);
           return;
         }
+        const { data: ticketInfo, error: ticketInfoError } = await supabase.from("wifi_tickets")
+          .select("id,router_username")
+          .eq("id", ticketUpdateId)
+          .maybeSingle();
+        if (ticketInfoError) throw ticketInfoError;
+        if (!ticketInfo) {
+          send(res, 404, { error: "TICKET_NOT_FOUND" }, origin);
+          return;
+        }
+        const { data: deviceInfo, error: deviceInfoError } = await supabase.from("wifi_ticket_devices")
+          .select("id,mac_address")
+          .eq("id", deviceId).eq("ticket_id", ticketUpdateId).eq("is_active", true)
+          .maybeSingle();
+        if (deviceInfoError) throw deviceInfoError;
+        if (!deviceInfo) {
+          send(res, 404, { error: "ACTIVE_DEVICE_NOT_FOUND" }, origin);
+          return;
+        }
+        try {
+          await disconnectHotspotDevice(ticketInfo.router_username, deviceInfo.mac_address);
+        } catch (routerError) {
+          send(res, 503, { error: routerError?.message || "ROUTER_DISCONNECT_FAILED" }, origin);
+          return;
+        }
         const { data: device, error: deviceError } = await supabase.from("wifi_ticket_devices")
           .update({ is_active: false, released_at: new Date().toISOString() })
           .eq("id", deviceId).eq("ticket_id", ticketUpdateId).eq("is_active", true)
@@ -938,7 +962,7 @@ const server = createServer(async (req, res) => {
           .maybeSingle();
         if (deviceError) throw deviceError;
         if (!device) {
-          send(res, 404, { error: "ACTIVE_DEVICE_NOT_FOUND" }, origin);
+          send(res, 409, { error: "DEVICE_ALREADY_RELEASED" }, origin);
           return;
         }
         await recordAdminAction(user, "wifi_ticket_device_released", "wifi_ticket", ticketUpdateId, { device_id: device.id, mac_address: device.mac_address });
