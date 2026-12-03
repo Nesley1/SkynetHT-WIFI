@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 
 import type { Session } from "@supabase/supabase-js";
 import { supabase, isSupabaseConfigured } from "./lib/supabase";
@@ -339,7 +339,7 @@ export default function App() {
         setPromotionVisible(false);
         setPromotion({ id: result.promotion.id, title: result.promotion.title, description: result.promotion.description, active: true, imageUrl: result.promotion.imageUrl });
         try {
-          if (window.localStorage.getItem("skynet-wifi-promotion-dismissed") !== result.promotion.id) setPromotionVisible(true);
+          if (window.sessionStorage.getItem("skynet-wifi-promotion-dismissed") !== result.promotion.id) setPromotionVisible(true);
         } catch { setPromotionVisible(true); }
       }).catch(() => undefined);
     return () => { alive = false; };
@@ -347,12 +347,12 @@ export default function App() {
 
   const closePromotion = () => {
     if (promotion.id) {
-      try { window.localStorage.setItem("skynet-wifi-promotion-dismissed", promotion.id); } catch { /* local storage may be unavailable */ }
+      try { window.sessionStorage.setItem("skynet-wifi-promotion-dismissed", promotion.id); } catch { /* local storage may be unavailable */ }
     }
     setPromotionVisible(false);
   };
 
-  const savePromotion = async (event: React.FormEvent<HTMLFormElement>) => {
+  const savePromotion = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (promotionFile && (!promotionFile.type.startsWith("image/") || promotionFile.size > 5 * 1024 * 1024)) {
       fail("Choisissez une image PNG, JPG ou WebP de 5 Mo maximum."); return;
@@ -812,7 +812,7 @@ export default function App() {
                 {promotion.imageUrl && <div className="promotion-admin-preview"><b>Affiche actuelle</b><img src={promotion.imageUrl} alt="Aperçu de l’affiche promotionnelle actuelle"/></div>}
                 <label className="manual-payment-toggle"><input type="checkbox" checked={promotionActive} onChange={e=>setPromotionActive(e.target.checked)}/><span>Afficher ce popup aux visiteurs</span></label>
                 <button className="button button-primary" disabled={busy}>{busy?"Enregistrement…":"Enregistrer la promotion"}</button>
-                <small>Une nouvelle affiche remplacera l’ancienne. Après fermeture, le popup ne réapparaîtra pas pour ce client tant que l’affiche n’aura pas été remplacée.</small>
+                <small>Une nouvelle affiche remplacera l’ancienne. Après fermeture, le popup reste fermé pendant cette session de navigation.</small>
               </form>
             </div>}
             {section==="benefits"&&<div className="dashboard-content">
