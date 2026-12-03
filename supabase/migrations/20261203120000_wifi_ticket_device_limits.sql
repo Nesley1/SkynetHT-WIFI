@@ -36,6 +36,9 @@ from public.wifi_plans as plan
 where ticket.plan_id = plan.id
   and ticket.max_devices is null;
 
+alter table public.wifi_tickets
+  alter column max_devices set not null;
+
 create or replace function public.set_wifi_ticket_device_limit()
 returns trigger
 language plpgsql
