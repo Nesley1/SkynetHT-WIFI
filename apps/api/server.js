@@ -987,6 +987,15 @@ const server = createServer(async (req, res) => {
           send(res, 400, { error: "INVALID_DEVICE_LIMIT" }, origin);
           return;
         }
+        const { count: registeredCount, error: countError } = await supabase.from("wifi_ticket_devices")
+          .select("id", { count: "exact", head: true })
+          .eq("ticket_id", ticketUpdateId)
+          .eq("is_active", true);
+        if (countError) throw countError;
+        if (maxDevices < (registeredCount || 0)) {
+          send(res, 409, { error: "DEVICE_LIMIT_BELOW_REGISTERED_COUNT", registeredDevices: registeredCount || 0 }, origin);
+          return;
+        }
         updates.max_devices = maxDevices;
       }
       if (updates.status === undefined && updates.max_devices === undefined) {
