@@ -1,7 +1,8 @@
 import { createServer } from "node:http";
+import { isIP } from "node:net";
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
-import { getRouterStatus, isRouterConfigured } from "./router.js";
+import { disconnectHotspotDevice, getRouterStatus, isRouterConfigured } from "./router.js";
 
 const PORT = Number(process.env.PORT || 10000);
 const SUPABASE_URL = process.env.SUPABASE_URL;
@@ -10,6 +11,7 @@ const ALLOWED_ORIGIN = process.env.ALLOWED_ORIGIN || "https://skynetht-wifi.verc
 // Automatic Tranzak checkout, webhooks, and reconciliation stay gated until the hotspot is verified.
 const WIFI_PAYMENTS_ENABLED = process.env.WIFI_PAYMENTS_ENABLED === "true";
 const TRANZAK_API_URL = "https://api.tranzak.co/api/gateway/v1";
+const MIKROTIK_HOTSPOT_WEBHOOK_SECRET = process.env.MIKROTIK_HOTSPOT_WEBHOOK_SECRET || "";
 
 const supabase = SUPABASE_URL && SUPABASE_SERVICE_ROLE_KEY
   ? createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
@@ -213,7 +215,11 @@ const server = createServer(async (req, res) => {
       let bucket = "api";
       let limit = 300;
       let windowMs = 15 * 60 * 1000;
-      if (url.pathname === "/webhooks/tranzak") {
+      if (url.pathname === "/router/hotspot-login") {
+        bucket = "hotspot-login";
+        limit = 1200;
+        windowMs = 60 * 1000;
+      } else if (url.pathname === "/webhooks/tranzak") {
         bucket = "tranzak-webhook";
         limit = 120;
         windowMs = 60 * 1000;
@@ -255,6 +261,48 @@ const server = createServer(async (req, res) => {
       }, origin);
       return;
     }
+    if (req.method === "POST" && url.pathname === "/router/hotspot-login") {
+      const suppliedSecret = String(req.headers["x-skynet-hotspot-key"] || "");
+      const expectedSecret = MIKROTIK_HOTSPOT_WEBHOOK_SECRET;
+      const validSecret = expectedSecret.length >= 32
+        && suppliedSecret.length === expectedSecret.length
+        && timingSafeEqual(Buffer.from(suppliedSecret), Buffer.from(expectedSecret));
+      if (!validSecret || !supabase) {
+        res.writeHead(403, { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" });
+        res.end("DENY");
+        return;
+      }
+      const body = await readBody(req);
+      const username = String(body.username || "").trim();
+      const mac = String(body.mac || "").trim().toUpperCase();
+      const ip = String(body.ip || "").trim();
+      if (!/^Sky-[A-Za-z0-9-]{6,80}$/.test(username)
+          || !/^(?:[0-9A-F]{2}:){5}[0-9A-F]{2}$/.test(mac)
+          || isIP(ip) !== 4) {
+        res.writeHead(400, { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" });
+        res.end("DENY");
+        return;
+      }
+      try {
+        const { data, error } = await supabase.rpc("register_wifi_ticket_device", {
+          p_router_username: username,
+          p_mac_address: mac,
+          p_client_ip: ip,
+        });
+        if (error) throw error;
+        const result = Array.isArray(data) ? data[0] : data;
+        const allowed = result?.allowed === true;
+        res.writeHead(200, { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" });
+        res.end(allowed ? "ALLOW" : "DENY");
+        return;
+      } catch (error) {
+        console.error("HotSpot device registration failed:", error?.message || error);
+        res.writeHead(503, { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" });
+        res.end("DENY");
+        return;
+      }
+    }
+
     if (req.method === "POST" && url.pathname === "/webhooks/tranzak") {
       if (!WIFI_PAYMENTS_ENABLED) { send(res, 503, { error: "WIFI_PAYMENTS_DISABLED" }); return; }
       const secret = process.env.TRANZAK_WEBHOOK_SECRET;
@@ -319,7 +367,7 @@ const server = createServer(async (req, res) => {
     if (req.method === "GET" && url.pathname === "/api/plans") {
       const { data, error } = await supabase
         .from("wifi_plans")
-        .select("id,code,name,duration_seconds,price,currency,download_speed_mbps,upload_speed_mbps,starts_on_first_login")
+        .select("id,code,name,duration_seconds,price,currency,max_devices,download_speed_mbps,upload_speed_mbps,starts_on_first_login")
         .eq("is_active", true)
         .order("display_order", { ascending: true });
       if (error) throw error;
@@ -661,7 +709,7 @@ const server = createServer(async (req, res) => {
       const user = await requireUser(req, res, origin, true);
       if (!user) return;
       const { data, error } = await supabase.from("wifi_plans")
-        .select("id,code,name,duration_seconds,price,currency,is_active,display_order,upload_speed_mbps,download_speed_mbps,starts_on_first_login")
+        .select("id,code,name,duration_seconds,price,currency,max_devices,is_active,display_order,upload_speed_mbps,download_speed_mbps,starts_on_first_login")
         .order("display_order", { ascending: true });
       if (error) throw error;
       send(res, 200, { plans: data || [] }, origin);
@@ -712,7 +760,7 @@ const server = createServer(async (req, res) => {
       }
       const { data, error } = await supabase.from("wifi_plans").update(updates)
         .eq("id", planUpdateMatch[1])
-        .select("id,code,name,duration_seconds,price,currency,is_active,display_order,upload_speed_mbps,download_speed_mbps,starts_on_first_login")
+        .select("id,code,name,duration_seconds,price,currency,max_devices,is_active,display_order,upload_speed_mbps,download_speed_mbps,starts_on_first_login")
         .single();
       if (error) throw error;
       await recordAdminAction(user, "wifi_plan_updated", "wifi_plan", data.id, updates);
@@ -835,12 +883,36 @@ const server = createServer(async (req, res) => {
       return;
     }
 
+    if (req.method === "GET" && url.pathname === "/api/admin/router/hotspot-script") {
+      const user = await requireUser(req, res, origin, true);
+      if (!user) return;
+      const secret = MIKROTIK_HOTSPOT_WEBHOOK_SECRET;
+      const publicApiBase = String(process.env.PUBLIC_API_BASE_URL || "https://skynetht-wifi-api.onrender.com").replace(/\/$/, "");
+      let apiUrl;
+      try { apiUrl = new URL(publicApiBase); } catch { apiUrl = null; }
+      if (!secret || secret.length < 32 || !apiUrl || apiUrl.protocol !== "https:") {
+        send(res, 503, { error: "HOTSPOT_DEVICE_TRACKING_NOT_CONFIGURED", required: ["MIKROTIK_HOTSPOT_WEBHOOK_SECRET (32+ characters)", "PUBLIC_API_BASE_URL (HTTPS API URL)"] }, origin);
+        return;
+      }
+      const script = [
+        ':local allowed false',
+        ':local payload ("{\\\"username\\\":\\\"".$user."\\\",\\\"mac\\\":\\\"".$"mac-address"."\\\",\\\"ip\\\":\\\"".$address."\\\"}")',
+        ':do {',
+        '  :local response [/tool fetch url="' + apiUrl.origin + '/router/hotspot-login" http-method=post http-header-field=("Content-Type: application/json,X-Skynet-Hotspot-Key: ' + secret + '") http-data=$payload output=user as-value]',
+        '  :if (($response->"data") = "ALLOW") do={ :set allowed true }',
+        '} on-error={ :set allowed false }',
+        ':if (!$allowed) do={ /ip hotspot active remove [find where user=$user and mac-address=$"mac-address"] }',
+      ].join("\n");
+      send(res, 200, { script, instructions: "Add this script to on-login on the HotSpot user profile used by voucher accounts. Keep the webhook key private; regenerate it if exposed." }, origin);
+      return;
+    }
+
     if (req.method === "GET" && url.pathname === "/api/admin/tickets") {
       const user = await requireUser(req, res, origin, true);
       if (!user) return;
       const { data, error } = await supabase
         .from("wifi_tickets")
-        .select("id,user_id,plan_id,payment_id,router_username,status,issued_at,activated_at,expires_at,created_at,wifi_plans(name,code,duration_seconds,starts_on_first_login)")
+        .select("id,user_id,plan_id,payment_id,router_username,status,max_devices,issued_at,activated_at,expires_at,created_at,wifi_plans(name,code,duration_seconds,starts_on_first_login),wifi_ticket_devices(id,mac_address,first_seen_at,last_seen_at,last_ip,is_active,released_at)")
         .order("created_at", { ascending: false })
         .limit(100);
       if (error) throw error;
@@ -857,21 +929,95 @@ const server = createServer(async (req, res) => {
       const user = await requireUser(req, res, origin, true);
       if (!user) return;
       const body = await readBody(req);
-      if (!["created", "blocked", "revoked"].includes(body.status)) {
-        send(res, 400, { error: "INVALID_TICKET_STATUS" }, origin);
+      if (body.releaseDeviceId !== undefined) {
+        const deviceId = String(body.releaseDeviceId || "");
+        if (!/^[0-9a-f-]{36}$/i.test(deviceId)) {
+          send(res, 400, { error: "INVALID_DEVICE_ID" }, origin);
+          return;
+        }
+        const { data: ticketInfo, error: ticketInfoError } = await supabase.from("wifi_tickets")
+          .select("id,router_username")
+          .eq("id", ticketUpdateId)
+          .maybeSingle();
+        if (ticketInfoError) throw ticketInfoError;
+        if (!ticketInfo) {
+          send(res, 404, { error: "TICKET_NOT_FOUND" }, origin);
+          return;
+        }
+        const { data: deviceInfo, error: deviceInfoError } = await supabase.from("wifi_ticket_devices")
+          .select("id,mac_address")
+          .eq("id", deviceId).eq("ticket_id", ticketUpdateId).eq("is_active", true)
+          .maybeSingle();
+        if (deviceInfoError) throw deviceInfoError;
+        if (!deviceInfo) {
+          send(res, 404, { error: "ACTIVE_DEVICE_NOT_FOUND" }, origin);
+          return;
+        }
+        try {
+          await disconnectHotspotDevice(ticketInfo.router_username, deviceInfo.mac_address);
+        } catch (routerError) {
+          send(res, 503, { error: routerError?.message || "ROUTER_DISCONNECT_FAILED" }, origin);
+          return;
+        }
+        const { data: device, error: deviceError } = await supabase.from("wifi_ticket_devices")
+          .update({ is_active: false, released_at: new Date().toISOString() })
+          .eq("id", deviceId).eq("ticket_id", ticketUpdateId).eq("is_active", true)
+          .select("id,mac_address")
+          .maybeSingle();
+        if (deviceError) throw deviceError;
+        if (!device) {
+          send(res, 409, { error: "DEVICE_ALREADY_RELEASED" }, origin);
+          return;
+        }
+        await recordAdminAction(user, "wifi_ticket_device_released", "wifi_ticket", ticketUpdateId, { device_id: device.id, mac_address: device.mac_address });
+        send(res, 200, { released: true, device }, origin);
+        return;
+      }
+      const updates = { updated_at: new Date().toISOString() };
+      if (body.status !== undefined) {
+        if (!["created", "blocked", "revoked"].includes(body.status)) {
+          send(res, 400, { error: "INVALID_TICKET_STATUS" }, origin);
+          return;
+        }
+        updates.status = body.status;
+      }
+      if (body.maxDevices !== undefined) {
+        const maxDevices = Number(body.maxDevices);
+        if (!Number.isInteger(maxDevices) || maxDevices < 1 || maxDevices > 10) {
+          send(res, 400, { error: "INVALID_DEVICE_LIMIT" }, origin);
+          return;
+        }
+        const { count: registeredCount, error: countError } = await supabase.from("wifi_ticket_devices")
+          .select("id", { count: "exact", head: true })
+          .eq("ticket_id", ticketUpdateId)
+          .eq("is_active", true);
+        if (countError) throw countError;
+        if (maxDevices < (registeredCount || 0)) {
+          send(res, 409, { error: "DEVICE_LIMIT_BELOW_REGISTERED_COUNT", registeredDevices: registeredCount || 0 }, origin);
+          return;
+        }
+        updates.max_devices = maxDevices;
+      }
+      if (updates.status === undefined && updates.max_devices === undefined) {
+        send(res, 400, { error: "NO_VALID_TICKET_CHANGES" }, origin);
         return;
       }
       const { data: ticket, error } = await supabase.from("wifi_tickets")
-        .update({ status: body.status, updated_at: new Date().toISOString() })
+        .update(updates)
         .eq("id", ticketUpdateId)
-        .select("id,status,router_username")
+        .select("id,status,router_username,max_devices")
         .maybeSingle();
       if (error) throw error;
       if (!ticket) {
         send(res, 404, { error: "TICKET_NOT_FOUND" }, origin);
         return;
       }
-      await recordAdminAction(user, "wifi_ticket_status_changed", "wifi_ticket", ticket.id, { status: body.status });
+      if (updates.status !== undefined) {
+        await recordAdminAction(user, "wifi_ticket_status_changed", "wifi_ticket", ticket.id, { status: updates.status });
+      }
+      if (updates.max_devices !== undefined) {
+        await recordAdminAction(user, "wifi_ticket_device_limit_changed", "wifi_ticket", ticket.id, { max_devices: updates.max_devices });
+      }
       send(res, 200, { ticket }, origin);
       return;
     }

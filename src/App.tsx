@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { supabase, isSupabaseConfigured } from "./lib/supabase";
 import {
-  ArrowLeft, ArrowRight, CalendarClock, Check, CheckCircle2, Clock3,
+  ArrowLeft, ArrowRight, CalendarClock, Check, CheckCircle2, Clock3, Code, Copy,
   CreditCard, Download, Gauge, Globe2, LayoutDashboard, LockKeyhole,
   LogOut, Menu, Plus, Radio, RefreshCw, Search, Settings, ShieldCheck,
   Signal, Ticket, Users, UserRound, ClipboardList, FileText, KeyRound, Wallet, Wifi, X, Zap, Ban, Printer,
@@ -13,7 +13,7 @@ const API_URL = (import.meta.env.VITE_API_URL || "https://skynetht-wifi-api.onre
 const AUTH_REDIRECT_URL = "https://skynetht-wifi.vercel.app";
 type Section = "overview" | "customers" | "tickets" | "payments" | "plans" | "benefits" | "reports" | "settings";
 type Plan = {
-  id: string; code: string; name: string; duration_seconds: number;
+  id: string; code: string; name: string; duration_seconds: number; max_devices: number;
   price: number | null; currency: "HTG" | "USD"; is_active: boolean;
   display_order: number; upload_speed_mbps?: number | null;
   download_speed_mbps?: number | null; starts_on_first_login: boolean;
@@ -28,11 +28,13 @@ type Payment = {
   proof_path?: string | null; proof_url?: string | null; manual_transaction_id?: string | null;
   status: string; created_at: string; provider_payload?: { provider?: string; manual_transaction_id?: string } | null; wifi_plans?: { name: string; code: string } | null;
 };
+type WifiTicketDevice = { id: string; mac_address: string; first_seen_at: string; last_seen_at: string; last_ip: string | null; is_active: boolean; released_at: string | null };
 type WifiTicket = {
   id: string; user_id: string | null; plan_id: string; payment_id: string | null;
-  router_username: string | null; status: string; issued_at: string;
+  router_username: string | null; status: string; max_devices: number; issued_at: string;
   activated_at: string | null; expires_at: string | null; created_at: string;
   wifi_plans?: { name: string; code: string; duration_seconds: number; starts_on_first_login: boolean } | null;
+  wifi_ticket_devices?: WifiTicketDevice[];
 };
 type Summary = {
   customers: number; pendingPayments: number; activeTickets: number;
@@ -133,6 +135,9 @@ export default function App() {
   const [customers, setCustomers] = useState<Profile[]>([]);
   const [payments, setPayments] = useState<Payment[]>([]);
   const [tickets, setTickets] = useState<WifiTicket[]>([]);
+  const [ticketDeviceDrafts, setTicketDeviceDrafts] = useState<Record<string, string>>({});
+  const [hotspotScript, setHotspotScript] = useState("");
+  const [hotspotScriptOpen, setHotspotScriptOpen] = useState(false);
   const [myPayments, setMyPayments] = useState<Payment[]>([]);
   const [myTickets, setMyTickets] = useState<WifiTicket[]>([]);
   const [adminPlans, setAdminPlans] = useState<Plan[]>([]);
@@ -219,7 +224,7 @@ export default function App() {
       return;
     }
     const { data, error: loadError } = await supabase.from("wifi_plans")
-      .select("id,code,name,duration_seconds,price,currency,is_active,display_order,upload_speed_mbps,download_speed_mbps,starts_on_first_login")
+      .select("id,code,name,duration_seconds,max_devices,price,currency,is_active,display_order,upload_speed_mbps,download_speed_mbps,starts_on_first_login")
       .eq("is_active", true).order("display_order", { ascending: true });
     if (loadError) setCatalogError(loadError.message);
     else {
@@ -563,6 +568,24 @@ export default function App() {
     } catch (e) { fail((e as Error).message); }
     finally { setBusy(false); }
   };
+  const releaseTicketDevice = async (ticket: WifiTicket, device: WifiTicketDevice) => {
+    if (!window.confirm(`Libérer l’appareil ${device.mac_address} ? Il pourra être remplacé par un nouvel appareil lors de sa prochaine connexion.`)) return;
+    setBusy(true); fail("");
+    try {
+      await api(`/api/admin/tickets/${ticket.id}`, { method: "PATCH", body: JSON.stringify({ releaseDeviceId: device.id }) });
+      notify("Appareil libéré. Le client peut enregistrer un autre appareil.");
+      await loadAdmin();
+    } catch (e) { fail((e as Error).message); }
+    finally { setBusy(false); }
+  };
+  const loadHotspotScript = async () => {
+    setBusy(true); fail("");
+    try {
+      const result = await api<{ script: string }>("/api/admin/router/hotspot-script");
+      setHotspotScript(result.script); setHotspotScriptOpen(true);
+    } catch (e) { fail((e as Error).message); }
+    finally { setBusy(false); }
+  };
   const changeTicketStatus = async (ticket: WifiTicket, status: "created" | "blocked" | "revoked") => {
     const prompt = status === "revoked" ? "Révoquer définitivement ce ticket ?" : status === "blocked" ? "Bloquer ce ticket ?" : "Réactiver ce ticket dans le registre ?";
     if (!window.confirm(prompt)) return;
@@ -570,6 +593,21 @@ export default function App() {
     try {
       await api(`/api/admin/tickets/${ticket.id}`, { method: "PATCH", body: JSON.stringify({ status }) });
       notify(`Statut du ticket modifié : ${statusLabel(status)}.`); await loadAdmin();
+    } catch (e) { fail((e as Error).message); }
+    finally { setBusy(false); }
+  };
+  const changeTicketDeviceLimit = async (ticket: WifiTicket, maxDevices: number) => {
+    if (!Number.isInteger(maxDevices) || maxDevices < 1 || maxDevices > 10) {
+      fail("La limite doit être comprise entre 1 et 10 appareils."); return;
+    }
+    if (maxDevices === ticket.max_devices) return;
+    if (!window.confirm(`Modifier la limite de ce ticket de ${ticket.max_devices} à ${maxDevices} appareils ? La date d’expiration ne changera pas.`)) return;
+    setBusy(true); fail("");
+    try {
+      await api(`/api/admin/tickets/${ticket.id}`, { method: "PATCH", body: JSON.stringify({ maxDevices }) });
+      notify(`Limite du ticket mise à jour : ${maxDevices} appareils.`);
+      setTicketDeviceDrafts((drafts) => ({ ...drafts, [ticket.id]: String(maxDevices) }));
+      await loadAdmin();
     } catch (e) { fail((e as Error).message); }
     finally { setBusy(false); }
   };
@@ -655,7 +693,7 @@ export default function App() {
             {catalogError ? <div className="panel error-panel">{catalogError} <button className="button button-outline" onClick={loadPlans}>Réessayer</button></div> : catalogLoading ? <div className="panel empty-table">Chargement des forfaits…</div> : activePlans.length === 0 ? <div className="panel empty-table">Aucun forfait actif pour le moment.</div> : <div className="plan-grid">
               {activePlans.map((plan)=><button key={plan.id} className={`plan-card ${selectedPlan===plan.id?"selected":""}`} onClick={()=>setSelectedPlan(plan.id)}>
                 {plan.code==="SKY-7D"&&<span className="popular-tag">POPULAIRE</span>}
-                <span className="plan-icon"><Clock3 size={21}/></span><strong>{plan.name}</strong><span className="plan-duration">{formatDuration(plan.duration_seconds)}</span><p className={`plan-price ${plan.price==null?"pending":""}`}>{plan.price==null?"Tarif en attente de validation":money(Number(plan.price)*(1-(session?customerDiscount.percent:0)/100),plan.currency)}</p>{session&&customerDiscount.percent>0&&<small className="field-help">Rabais de {customerDiscount.percent}% inclus</small>}<span className="plan-select">{selectedPlan===plan.id?<><Check size={14}/> Sélectionné</>:"Choisir ce forfait"}</span>
+                <span className="plan-icon"><Clock3 size={21}/></span><strong>{plan.name}</strong><span className="plan-duration">{formatDuration(plan.duration_seconds)}</span><small className="field-help">{plan.max_devices} appareil{plan.max_devices>1?"s":""} inclus</small><p className={`plan-price ${plan.price==null?"pending":""}`}>{plan.price==null?"Tarif en attente de validation":money(Number(plan.price)*(1-(session?customerDiscount.percent:0)/100),plan.currency)}</p>{session&&customerDiscount.percent>0&&<small className="field-help">Rabais de {customerDiscount.percent}% inclus</small>}<span className="plan-select">{selectedPlan===plan.id?<><Check size={14}/> Sélectionné</>:"Choisir ce forfait"}</span>
               </button>)}
             </div>}
             <div className="purchase-strip"><div className="purchase-icon"><Ticket size={22}/></div><div><b>Prêt à faire votre demande ?</b><span>Un ticket est délivré après vérification du paiement.</span></div><button className="button button-primary" disabled={!chosenPlan||chosenPlan.price==null||Number(chosenPlan.price)<=0} onClick={startPurchase}>Continuer <ArrowRight size={16}/></button></div>
@@ -698,7 +736,7 @@ export default function App() {
               <div className="dashboard-grid"><div className="panel activity-panel"><div className="panel-heading"><div><h3>État du réseau</h3><p>État actuel de l’intégration MikroTik</p></div><span className="offline-label"><span/>{routerStatus}</span></div><div className="empty-chart"><div className="chart-icon"><Radio size={28}/></div><b>{routerStatus==="Connecté"?"Routeur joignable":"Routeur non connecté"}</b><p>{routerStatus==="Connecté"?"Le routeur répond à la vérification de statut.":"Les sessions et appareils connectés seront suivis lorsque le routeur sera installé et relié au serveur de façon sécurisée."}</p></div></div><div className="panel quick-panel"><div className="panel-heading"><div><h3>Actions rapides</h3><p>Opérations de gestion</p></div></div><button onClick={()=>setSection("tickets")}><span className="quick-icon violet"><Plus/></span><span><b>Créer un ticket</b><small>Émettre un code manuel</small></span><ArrowRight size={16}/></button><button onClick={()=>setSection("payments")}><span className="quick-icon green"><CreditCard/></span><span><b>Vérifier les paiements</b><small>Confirmer ou refuser</small></span><ArrowRight size={16}/></button><button onClick={()=>setSection("plans")}><span className="quick-icon blue"><Wallet/></span><span><b>Gérer les tarifs</b><small>Modifier les forfaits</small></span><ArrowRight size={16}/></button></div></div>
             </div>}
             {section==="customers"&&<div className="dashboard-content"><div className="toolbar"><div className="search-box"><Search size={17}/><input placeholder="Rechercher un client…" value={search} onChange={(e)=>setSearch(e.target.value)}/></div><span className="count-chip">{customers.length} clients affichés</span></div><div className="panel table-panel"><div className="panel-heading"><div><h3>Liste des clients</h3><p>Comptes inscrits dans Supabase.</p></div></div><div className="data-table-wrap"><table className="data-table"><thead><tr><th>Client</th><th>Téléphone</th><th>Inscription</th></tr></thead><tbody>{customers.filter(c=>`${c.full_name||""} ${c.email||""} ${c.phone||""}`.toLowerCase().includes(search.toLowerCase())).map(c=><tr key={c.id}><td><b>{c.full_name||"Sans nom"}</b><small>{c.email||c.id}</small></td><td>{c.phone||"—"}</td><td>{date(c.created_at)}</td></tr>)}</tbody></table>{customers.length===0&&<div className="empty-table"><Users/><span>Aucun client inscrit pour le moment.</span></div>}</div></div></div>}
-            {section==="tickets"&&<div className="dashboard-content"><div className="section-intro"><div><h2>Gestion des tickets</h2><p>Créez, consultez, bloquez ou révoquez les tickets.</p></div></div><form className="panel create-ticket-form" onSubmit={createTicket}><div><label>Forfait</label><select value={ticketPlanId} onChange={e=>setTicketPlanId(e.target.value)} required><option value="">Choisir un forfait actif</option>{adminPlans.filter(p=>p.is_active).map(p=><option key={p.id} value={p.id}>{p.name} · {money(p.price,p.currency)}</option>)}</select></div><div><label>Associer à un client (facultatif)</label><select value={ticketCustomerId} onChange={e=>setTicketCustomerId(e.target.value)}><option value="">Ticket sans compte client</option>{customers.map(c=><option key={c.id} value={c.id}>{c.full_name||c.email||c.id}</option>)}</select></div><button className="button button-primary" disabled={busy||!ticketPlanId}><Plus size={16}/> Créer le ticket</button></form><div className="panel table-panel"><div className="panel-heading"><div><h3>Tickets enregistrés</h3><p>Le code est le nom d’utilisateur prévu pour le routeur.</p></div><span className="count-chip">{tickets.length} tickets</span></div><div className="data-table-wrap"><table className="data-table"><thead><tr><th>Code</th><th>Forfait</th><th>Statut</th><th>Créé le</th><th>Actions</th></tr></thead><tbody>{tickets.map(t=><tr key={t.id}><td><b>{t.router_username||"—"}</b><small>{t.payment_id?"Paiement lié":"Création manuelle"}</small></td><td>{t.wifi_plans?.name||"Forfait"}</td><td><Status value={t.status}/></td><td>{date(t.created_at)}</td><td><div className="table-actions">{t.status!=="revoked"&&<button title="Bloquer" onClick={()=>changeTicketStatus(t,t.status==="blocked"?"created":"blocked")}><Ban size={15}/></button>}<button title="Révoquer" disabled={t.status==="revoked"} onClick={()=>changeTicketStatus(t,"revoked")}><X size={15}/></button></div></td></tr>)}</tbody></table>{tickets.length===0&&<div className="empty-table"><Ticket/><span>Aucun ticket enregistré.</span></div>}</div></div></div>}
+            {section==="tickets"&&<div className="dashboard-content"><div className="section-intro"><div><h2>Gestion des tickets</h2><p>Créez, consultez, bloquez ou révoquez les tickets et ajustez leur quota d’appareils.</p></div><button className="button button-outline" disabled={busy} onClick={loadHotspotScript}><Code size={16}/> Configuration MikroTik</button></div><div className="panel customer-info-panel"><b>Suivi des appareils</b><p>Chaque MAC address est enregistrée sur le ticket. Lorsqu’un appareil est libéré, le client peut en enregistrer un lòt. Ajoutez le script on-login fourni dans « Configuration MikroTik » au profil HotSpot utilisé par les vouchers.</p></div>{hotspotScriptOpen&&<div className="panel table-panel"><div className="panel-heading"><div><h3>Script HotSpot on-login</h3><p>À copier dans le champ on-login du profil HotSpot des vouchers. Gardez la clé secrète confidentielle.</p></div><button className="button button-outline" onClick={()=>navigator.clipboard?.writeText(hotspotScript).then(()=>notify("Script copié."))}><Copy size={15}/> Copier</button></div><textarea className="field-input" rows={8} value={hotspotScript} readOnly/><button className="inline-link" onClick={()=>setHotspotScriptOpen(false)}>Fermer</button></div>}<form className="panel create-ticket-form" onSubmit={createTicket}><div><label>Forfait</label><select value={ticketPlanId} onChange={e=>setTicketPlanId(e.target.value)} required><option value="">Choisir un forfait actif</option>{adminPlans.filter(p=>p.is_active).map(p=><option key={p.id} value={p.id}>{p.name} · {money(p.price,p.currency)}</option>)}</select></div><div><label>Associer à un client (facultatif)</label><select value={ticketCustomerId} onChange={e=>setTicketCustomerId(e.target.value)}><option value="">Ticket sans compte client</option>{customers.map(c=><option key={c.id} value={c.id}>{c.full_name||c.email||c.id}</option>)}</select></div><button className="button button-primary" disabled={busy||!ticketPlanId}><Plus size={16}/> Créer le ticket</button></form><div className="panel table-panel"><div className="panel-heading"><div><h3>Tickets enregistrés</h3><p>Le code est le nom d’utilisateur prévu pour le routeur.</p></div><span className="count-chip">{tickets.length} tickets</span></div><div className="data-table-wrap"><table className="data-table"><thead><tr><th>Code</th><th>Forfait</th><th>Appareils autorisés</th><th>Statut</th><th>Créé le</th><th>Actions</th></tr></thead><tbody>{tickets.map(t=><tr key={t.id}><td><b>{t.router_username||"—"}</b><small>{t.payment_id?"Paiement lié":"Création manuelle"}</small></td><td>{t.wifi_plans?.name||"Forfait"}</td><td><div className="table-actions"><select aria-label={`Limite appareils pour ${t.router_username||"ticket"}`} value={ticketDeviceDrafts[t.id]??String(t.max_devices??1)} onChange={e=>setTicketDeviceDrafts(d=>({...d,[t.id]:e.target.value}))}>{Array.from({length:10},(_,i)=>i+1).map(n=><option key={n} value={n}>{n} appareil{n>1?"s":""}</option>)}</select><button className="confirm-action" disabled={busy||Number(ticketDeviceDrafts[t.id]??t.max_devices??1)===(t.max_devices??1)} title="Enregistrer la limite" onClick={()=>changeTicketDeviceLimit(t,Number(ticketDeviceDrafts[t.id]??t.max_devices??1))}><Check size={15}/></button></div><small>{(t.wifi_ticket_devices||[]).filter(d=>d.is_active).length}/{t.max_devices} enregistrés</small>{(t.wifi_ticket_devices||[]).map(d=><div className="device-row" key={d.id}><small>{d.mac_address} · {d.is_active?"Enregistré":"Libéré"}</small>{d.is_active&&<button className="inline-link" disabled={busy} onClick={()=>releaseTicketDevice(t,d)}>Libérer</button>}</div>)}</td><td><Status value={t.status}/></td><td>{date(t.created_at)}</td><td><div className="table-actions">{t.status!=="revoked"&&<button title="Bloquer" onClick={()=>changeTicketStatus(t,t.status==="blocked"?"created":"blocked")}><Ban size={15}/></button>}<button title="Révoquer" disabled={t.status==="revoked"} onClick={()=>changeTicketStatus(t,"revoked")}><X size={15}/></button></div></td></tr>)}</tbody></table>{tickets.length===0&&<div className="empty-table"><Ticket/><span>Aucun ticket enregistré.</span></div>}</div></div></div>}
             {section==="payments"&&<div className="dashboard-content"><div className="section-intro"><div><h2>Suivi des paiements</h2><p>Vérifiez la réception effective avant toute confirmation.</p></div><span className="pending-chip">{payments.filter(p=>p.status==="pending").length} en attente</span></div><div className="panel table-panel"><div className="panel-heading"><div><h3>Transactions</h3><p>Demandes réelles enregistrées par les clients.</p></div></div><div className="data-table-wrap"><table className="data-table"><thead><tr><th>Client</th><th>Référence</th><th>Forfait</th><th>Montant</th><th>Moyen</th><th>Statut</th><th>Date</th><th>Actions</th></tr></thead><tbody>{payments.map(p=><tr key={p.id}><td className="payment-client-cell"><b>{p.customer_name||"Client"}</b><small>{p.customer_email||"E-mail non renseigné"}</small><small>{p.customer_phone||"Téléphone non renseigné"}</small><small className="payment-client-ref">Réf. client : {p.customer_reference||"—"}</small></td><td className="payment-reference-cell"><small>Réf. paiement</small><b>{p.payment_reference||p.id}</b><small>Réf. Tranzak</small><b>{p.provider_reference||"—"}</b>{p.manual_transaction_id&&<><small>ID transaction client</small><b>{p.manual_transaction_id}</b></>}{p.proof_url&&<a href={p.proof_url} target="_blank" rel="noreferrer">Voir le reçu envoyé</a>}</td><td>{p.wifi_plans?.name||"—"}</td><td>{money(Number(p.amount),p.currency)}</td><td>{paymentLabel(p.payment_method,p.provider_payload?.provider)}</td><td><Status value={p.status}/></td><td>{date(p.created_at)}</td><td>{p.status==="pending"&&p.provider_payload?.provider==="tranzak"?<small>Confirmation automatique Tranzak</small>:p.status==="pending"?<div className="table-actions"><button className="confirm-action" title="Confirmer et créer le ticket" disabled={busy} onClick={()=>confirmPayment(p.id)}><Check size={15}/></button><button title="Refuser" disabled={busy} onClick={()=>rejectPayment(p.id)}><X size={15}/></button></div>:"—"}</td></tr>)}</tbody></table>{payments.length===0&&<div className="empty-table"><CreditCard/><span>Aucune demande de paiement enregistrée.</span></div>}</div></div></div>}
             {section==="plans"&&<div className="dashboard-content"><div className="section-intro"><div><h2>Forfaits Wi-Fi</h2><p>Modifiez les prix et activez ou désactivez les offres.</p></div></div><div className="admin-plans live-admin-plans">{adminPlans.map(plan=><PlanEditor key={plan.id} plan={plan} busy={busy} onSave={savePlan} onRefresh={loadAdmin}/>)}</div></div>}
             {section==="benefits"&&<div className="dashboard-content">

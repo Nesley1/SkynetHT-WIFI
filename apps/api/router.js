@@ -85,3 +85,38 @@ export async function getRouterStatus() {
     clearTimeout(timeout);
   }
 }
+
+export async function disconnectHotspotDevice(username, macAddress) {
+  if (!isRouterConfigured()) throw new Error("ROUTER_NOT_CONFIGURED");
+  const baseUrl = new URL(ROUTER_REST_URL);
+  if (baseUrl.protocol !== "https:" || baseUrl.username || baseUrl.password) {
+    throw new Error("HTTPS_PRIVATE_ENDPOINT_REQUIRED");
+  }
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 5000);
+  const authorization = Buffer.from(`${ROUTER_API_USER}:${ROUTER_API_PASSWORD}`, "utf8").toString("base64");
+  try {
+    const listResponse = await fetch(new URL("/rest/ip/hotspot/active", baseUrl), {
+      headers: { Authorization: `Basic ${authorization}`, Accept: "application/json" },
+      signal: controller.signal,
+    });
+    if (!listResponse.ok) throw new Error("ROUTER_ACTIVE_SESSIONS_READ_FAILED");
+    const sessions = await listResponse.json();
+    const matching = (Array.isArray(sessions) ? sessions : [sessions]).filter((session) =>
+      session?.user === username && String(session?.["mac-address"] || "").toUpperCase() === macAddress.toUpperCase()
+      && session?.[".id"]);
+    for (const session of matching) {
+      const removeResponse = await fetch(
+        new URL(`/rest/ip/hotspot/active/${encodeURIComponent(session[".id"])}`, baseUrl),
+        { method: "DELETE", headers: { Authorization: `Basic ${authorization}` }, signal: controller.signal },
+      );
+      if (!removeResponse.ok && removeResponse.status !== 404) throw new Error("ROUTER_SESSION_DISCONNECT_FAILED");
+    }
+    return { disconnected: matching.length };
+  } catch (error) {
+    if (error?.name === "AbortError") throw new Error("ROUTER_TIMEOUT");
+    throw error;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
