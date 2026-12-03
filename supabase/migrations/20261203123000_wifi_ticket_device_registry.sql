@@ -54,7 +54,9 @@ begin
   end if;
 
   if v_ticket.status in ('blocked', 'revoked', 'expired')
-     or (v_ticket.expires_at is not null and v_ticket.expires_at <= now()) then
+     or (v_ticket.expires_at is not null and v_ticket.expires_at <= now())
+     or (v_ticket.expires_at is null and not v_ticket.starts_on_first_login
+         and v_ticket.issued_at + make_interval(secs => v_ticket.duration_seconds) <= now()) then
     return jsonb_build_object('allowed', false, 'reason', 'TICKET_NOT_ACTIVE');
   end if;
 
@@ -67,7 +69,7 @@ begin
   from public.wifi_ticket_devices
   where ticket_id = v_ticket.id and is_active = true;
 
-  if found and v_existing.id is not null and v_existing.is_active then
+  if v_existing.id is not null and v_existing.is_active then
     update public.wifi_ticket_devices
       set last_seen_at = now(), last_ip = p_client_ip
       where id = v_existing.id;
