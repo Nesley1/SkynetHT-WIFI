@@ -840,7 +840,7 @@ const server = createServer(async (req, res) => {
       if (!user) return;
       const { data, error } = await supabase
         .from("wifi_tickets")
-        .select("id,user_id,plan_id,payment_id,router_username,status,issued_at,activated_at,expires_at,created_at,wifi_plans(name,code,duration_seconds,starts_on_first_login)")
+        .select("id,user_id,plan_id,payment_id,router_username,status,max_devices,issued_at,activated_at,expires_at,created_at,wifi_plans(name,code,duration_seconds,starts_on_first_login)")
         .order("created_at", { ascending: false })
         .limit(100);
       if (error) throw error;
@@ -857,21 +857,42 @@ const server = createServer(async (req, res) => {
       const user = await requireUser(req, res, origin, true);
       if (!user) return;
       const body = await readBody(req);
-      if (!["created", "blocked", "revoked"].includes(body.status)) {
-        send(res, 400, { error: "INVALID_TICKET_STATUS" }, origin);
+      const updates = { updated_at: new Date().toISOString() };
+      if (body.status !== undefined) {
+        if (!["created", "blocked", "revoked"].includes(body.status)) {
+          send(res, 400, { error: "INVALID_TICKET_STATUS" }, origin);
+          return;
+        }
+        updates.status = body.status;
+      }
+      if (body.maxDevices !== undefined) {
+        const maxDevices = Number(body.maxDevices);
+        if (!Number.isInteger(maxDevices) || maxDevices < 1 || maxDevices > 10) {
+          send(res, 400, { error: "INVALID_DEVICE_LIMIT" }, origin);
+          return;
+        }
+        updates.max_devices = maxDevices;
+      }
+      if (updates.status === undefined && updates.max_devices === undefined) {
+        send(res, 400, { error: "NO_VALID_TICKET_CHANGES" }, origin);
         return;
       }
       const { data: ticket, error } = await supabase.from("wifi_tickets")
-        .update({ status: body.status, updated_at: new Date().toISOString() })
+        .update(updates)
         .eq("id", ticketUpdateId)
-        .select("id,status,router_username")
+        .select("id,status,router_username,max_devices")
         .maybeSingle();
       if (error) throw error;
       if (!ticket) {
         send(res, 404, { error: "TICKET_NOT_FOUND" }, origin);
         return;
       }
-      await recordAdminAction(user, "wifi_ticket_status_changed", "wifi_ticket", ticket.id, { status: body.status });
+      if (updates.status !== undefined) {
+        await recordAdminAction(user, "wifi_ticket_status_changed", "wifi_ticket", ticket.id, { status: updates.status });
+      }
+      if (updates.max_devices !== undefined) {
+        await recordAdminAction(user, "wifi_ticket_device_limit_changed", "wifi_ticket", ticket.id, { max_devices: updates.max_devices });
+      }
       send(res, 200, { ticket }, origin);
       return;
     }
