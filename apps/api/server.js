@@ -319,7 +319,7 @@ const server = createServer(async (req, res) => {
     if (req.method === "GET" && url.pathname === "/api/plans") {
       const { data, error } = await supabase
         .from("wifi_plans")
-        .select("id,code,name,duration_seconds,price,currency,download_speed_mbps,upload_speed_mbps,starts_on_first_login")
+        .select("id,code,name,duration_seconds,price,currency,max_devices,download_speed_mbps,upload_speed_mbps,starts_on_first_login")
         .eq("is_active", true)
         .order("display_order", { ascending: true });
       if (error) throw error;
@@ -661,7 +661,7 @@ const server = createServer(async (req, res) => {
       const user = await requireUser(req, res, origin, true);
       if (!user) return;
       const { data, error } = await supabase.from("wifi_plans")
-        .select("id,code,name,duration_seconds,price,currency,is_active,display_order,upload_speed_mbps,download_speed_mbps,starts_on_first_login")
+        .select("id,code,name,duration_seconds,price,currency,max_devices,is_active,display_order,upload_speed_mbps,download_speed_mbps,starts_on_first_login")
         .order("display_order", { ascending: true });
       if (error) throw error;
       send(res, 200, { plans: data || [] }, origin);
