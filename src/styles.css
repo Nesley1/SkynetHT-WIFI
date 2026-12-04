@@ -855,3 +855,7 @@
   .native-app-shell .payment-modal .modal-card{max-height:calc(100vh - 16px);max-height:calc(100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom));border-radius:16px;padding:16px}
 }
 @media(min-width:761px){.native-app-shell{max-width:480px;margin:0 auto;min-height:100dvh;box-shadow:0 0 50px rgba(0,0,0,.08)}.native-app-shell .native-bottom-nav{left:50%;right:auto;transform:translateX(-50%);width:min(480px,100%)}}
+
+
+/* Native toast: keep success messages above the fixed bottom navigation. */
+.native-app-shell .toast{bottom:calc(86px + env(safe-area-inset-bottom) + 12px);left:16px;right:16px;max-width:none;width:auto;justify-content:flex-start}
