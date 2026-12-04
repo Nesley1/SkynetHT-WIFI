@@ -39,6 +39,8 @@ jobs:
           packages: ''
       - name: Install dependencies
         run: npm install --no-audit --no-fund
+      - name: Ensure Capacitor App plugin is installed
+        run: npm install @capacitor/app@^8.0.0 --save --no-audit --no-fund
       - name: Generate source icon and splash images
         run: node scripts/generate-mobile-assets.mjs
       - name: Build web app
