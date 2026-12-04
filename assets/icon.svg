@@ -1,1 +1,16 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024"><rect width="1024" height="1024" rx="220" fill="#071a2b"/><g fill="none" stroke-linecap="round" stroke-width="66"><path d="M210 390 C375 225 649 225 814 390" stroke="#28d2e6"/><path d="M300 520 C420 400 604 400 724 520" stroke="#1595df"/><path d="M390 650 C458 582 566 582 634 650" stroke="#1670d2"/></g><circle cx="512" cy="755" r="58" fill="#d70d3d"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <rect width="1024" height="1024" rx="220" fill="#ffffff"/>
+  <svg x="54" y="365" width="916" height="282" viewBox="0 0 1170 360">
+    <defs><linearGradient id="wifiBlue" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#28d2e6"/><stop offset="1" stop-color="#063bb8"/></linearGradient></defs>
+    <g fill="none" stroke="url(#wifiBlue)" stroke-linecap="round" stroke-width="43">
+      <path d="M70 126 C137 55 245 55 312 126"/>
+      <path d="M104 187 C153 137 229 137 278 187"/>
+      <path d="M139 246 C169 216 213 216 243 246"/>
+    </g>
+    <circle cx="191" cy="285" r="23" fill="#d70d3d"/>
+    <g font-family="Arial, Helvetica, sans-serif" font-weight="800">
+      <text x="390" y="194" font-size="151" letter-spacing="-5" fill="#07152f">SKYNET</text>
+      <text x="393" y="294" font-size="67" letter-spacing="17" fill="#073bb8">HT WIFI</text>
+    </g>
+  </svg>
+</svg>
