@@ -8,7 +8,7 @@ await fs.mkdir(assets, { recursive: true });
 
 const iconSvg = await fs.readFile(path.join(assets, "icon.svg"), "utf8");
 await sharp(Buffer.from(iconSvg)).resize(1024, 1024).png().toFile(path.join(assets, "icon.png"));
-const foregroundSvg = iconSvg.replace(/<rect width="1024" height="1024" rx="230" fill="url\\(#bg\\)"\\/>/, "");
+const foregroundSvg = iconSvg.replace(/<rect[^>]*fill="url\(#bg\)"\/>/, "");
 await sharp(Buffer.from(foregroundSvg)).resize(1024, 1024).png().toFile(path.join(assets, "icon-foreground.png"));
 await sharp({ create: { width: 1024, height: 1024, channels: 3, background: "#071a2b" } }).png().toFile(path.join(assets, "icon-background.png"));
 await sharp(Buffer.from(iconSvg)).resize(1024, 1024).png().toFile(path.join(assets, "icon-only.png"));
