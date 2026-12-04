@@ -6,6 +6,7 @@ on:
     branches: [main]
     paths:
       - "src/**"
+      - "apps/api/**"
       - "public/**"
       - "assets/**"
       - "scripts/**"
