@@ -692,6 +692,42 @@ export default function App() {
     return <div className="app-shell"><header className="topbar"><Brand /><button className="mode-switch" onClick={() => setMode("customer")}><Globe2 size={16} /> Portail client</button></header><main className="auth-required"><div className="panel auth-required-card"><div className="setting-icon"><LockKeyhole /></div><h2>Accès administrateur requis</h2><p>Connectez-vous avec un compte autorisé comme administrateur pour ouvrir la gestion Skynet Wi-Fi.</p><button className="button button-primary" onClick={() => openAuth("admin")}>Connexion administrateur</button></div></main>{authOpen && <AuthModal {...{authMode,setAuthMode,authEmail,setAuthEmail,authPassword,setAuthPassword,fullName,setFullName,phone,setPhone,authBusy,error,onSubmit:handleAuth,onClose:()=>setAuthOpen(false)}} />}{notice && <Toast message={notice} onClose={()=>setNotice("")}/>}</div>;
   }
 
+
+  if (mode === "customer" && !session) {
+    return (
+      <div className="app-shell">
+        <header className="topbar"><Brand /></header>
+        <main className="auth-required">
+          <div className="panel auth-required-card">
+            <div className="setting-icon"><LockKeyhole /></div>
+            <h2>Bienvenue chez Skynet HT WiFi</h2>
+            <p>Connectez-vous à votre compte ou créez-en un pour accéder aux forfaits, effectuer une demande et retrouver vos tickets Wi-Fi.</p>
+            {!isSupabaseConfigured && <p className="field-error">Le service de connexion n’est pas encore configuré. Réessayez plus tard.</p>}
+          </div>
+        </main>
+        {isSupabaseConfigured && <AuthModal
+          authMode={authMode} setAuthMode={setAuthMode}
+          authEmail={authEmail} setAuthEmail={setAuthEmail}
+          authPassword={authPassword} setAuthPassword={setAuthPassword}
+          fullName={fullName} setFullName={setFullName}
+          phone={phone} setPhone={setPhone}
+          authBusy={authBusy} error={error}
+          onSubmit={handleAuth} onClose={() => {}}
+        />}
+        {signupConfirmationEmail && <Modal title="Vérifiez votre boîte e-mail" onClose={() => setSignupConfirmationEmail("")}>
+          <div className="email-confirm-card">
+            <div className="email-confirm-icon"><CheckCircle2 size={30}/></div>
+            <h3>Encore une petite étape !</h3>
+            <p>Nous avons envoyé un e-mail de confirmation à :</p>
+            <strong className="email-confirm-address">{signupConfirmationEmail}</strong>
+            <p>Ouvrez cet e-mail et confirmez votre adresse avant de vous connecter.</p>
+            <button className="button button-primary full-button" disabled={resendBusy} onClick={resendSignupConfirmation}>{resendBusy ? "Envoi en cours…" : "Renvoyer l’e-mail de confirmation"}</button>
+          </div>
+        </Modal>}
+      </div>
+    );
+  }
+
   return (
     <div className="app-shell">
       <header className="topbar">

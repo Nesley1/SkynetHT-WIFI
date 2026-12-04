@@ -10,6 +10,15 @@ const config: CapacitorConfig = {
   ios: {
     contentInset: "automatic",
   },
+  plugins: {
+    SplashScreen: {
+      launchShowDuration: 1800,
+      launchAutoHide: true,
+      launchFadeOutDuration: 300,
+      backgroundColor: "#ffffff",
+      showSpinner: false,
+    },
+  },
 };
 
 export default config;

@@ -28,6 +28,7 @@
     "@vitejs/plugin-react": "4.3.4",
     "typescript": "5.7.3",
     "vite": "6.4.6",
-    "@capacitor/cli": "^8.0.0"
+    "@capacitor/cli": "^8.0.0",
+    "@capacitor/assets": "^3.0.5"
   }
 }
