@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { Capacitor } from "@capacitor/core";
+import { Capacitor, type PluginListenerHandle } from "@capacitor/core";
 import { App as CapacitorApp } from "@capacitor/app";
 
 import type { Session } from "@supabase/supabase-js";
@@ -222,7 +222,7 @@ export default function App() {
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return;
     let active = true;
-    let backButtonListener: { remove: () => Promise<void> } | undefined;
+    let backButtonListener: PluginListenerHandle | undefined;
     CapacitorApp.addListener("backButton", () => {
       if (paymentOpen) { setPaymentOpen(false); return; }
       if (authOpen) {
@@ -238,7 +238,7 @@ export default function App() {
       }
       if (customerView !== "home") { window.history.back(); return; }
       CapacitorApp.exitApp();
-    }).then((listener) => {
+    }).then((listener: PluginListenerHandle) => {
       if (active) backButtonListener = listener;
       else void listener.remove();
     });
