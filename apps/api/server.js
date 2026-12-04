@@ -356,106 +356,55 @@ const server = createServer(async (req, res) => {
     }
 
     if (req.method === "GET" && url.pathname === "/api/promotion") {
-      const { data, error } = await supabase.from("system_settings").select("value").eq("key", "homepage_promotion").maybeSingle();
-      if (error) throw error;
-      const value = data?.value || {};
-      if (value.active !== true || !value.imagePath) {
-        send(res, 200, { promotion: null }, origin);
-        return;
-      }
-      const { data: signed, error: signedError } = await supabase.storage.from("wifi-promotions").createSignedUrl(value.imagePath, 86400);
-      if (signedError) throw signedError;
-      send(res, 200, { promotion: { id: value.id, title: value.title || "", description: value.description || "", imageUrl: signed.signedUrl } }, origin);
-      return;
+      const { data, error } = await supabase.from("system_settings").select("value").eq("key", "homepage_promotions").maybeSingle(); if (error) throw error;
+      const stored = data?.value; let items = Array.isArray(stored) ? stored : Array.isArray(stored?.items) ? stored.items : [];
+      if (!items.length) { const { data: legacyRow, error: legacyError } = await supabase.from("system_settings").select("value").eq("key", "homepage_promotion").maybeSingle(); if (legacyError) throw legacyError; const legacy = legacyRow?.value || {}; if (legacy.id && legacy.imagePath) items = [{ ...legacy }]; }
+      const promotions = [];
+      for (const item of items.filter((entry) => entry.active === true && entry.imagePath)) { const { data: signed, error: signedError } = await supabase.storage.from("wifi-promotions").createSignedUrl(item.imagePath, 86400); if (signedError) throw signedError; promotions.push({ id: item.id, title: item.title || "", description: item.description || "", active: true, imageUrl: signed.signedUrl }); }
+      send(res, 200, { promotions }, origin); return;
     }
 
     if (req.method === "GET" && url.pathname === "/api/admin/promotion") {
-      const user = await requireUser(req, res, origin, true);
-      if (!user) return;
-      const { data, error } = await supabase.from("system_settings").select("value").eq("key", "homepage_promotion").maybeSingle();
-      if (error) throw error;
-      const value = data?.value || {};
-      let imageUrl = null;
-      if (value.imagePath) {
-        const { data: signed, error: signedError } = await supabase.storage.from("wifi-promotions").createSignedUrl(value.imagePath, 86400);
-        if (signedError) throw signedError;
-        imageUrl = signed.signedUrl;
-      }
-      send(res, 200, { promotion: { id: value.id || null, title: value.title || "", description: value.description || "", active: value.active === true, imageUrl } }, origin);
-      return;
+      const user = await requireUser(req, res, origin, true); if (!user) return;
+      const { data, error } = await supabase.from("system_settings").select("value").eq("key", "homepage_promotions").maybeSingle(); if (error) throw error;
+      const stored = data?.value; let items = Array.isArray(stored) ? stored : Array.isArray(stored?.items) ? stored.items : [];
+      if (!items.length) { const { data: legacyRow, error: legacyError } = await supabase.from("system_settings").select("value").eq("key", "homepage_promotion").maybeSingle(); if (legacyError) throw legacyError; const legacy = legacyRow?.value || {}; if (legacy.id && legacy.imagePath) items = [{ ...legacy }]; }
+      const promotions = [];
+      for (const item of items) { let imageUrl = null; if (item.imagePath) { const { data: signed, error: signedError } = await supabase.storage.from("wifi-promotions").createSignedUrl(item.imagePath, 86400); if (signedError) throw signedError; imageUrl = signed.signedUrl; } promotions.push({ id: item.id, title: item.title || "", description: item.description || "", active: item.active === true, imageUrl, imagePath: item.imagePath }); }
+      send(res, 200, { promotions }, origin); return;
     }
 
     if (req.method === "PUT" && url.pathname === "/api/admin/promotion") {
-      const user = await requireUser(req, res, origin, true);
-      if (!user) return;
-      const body = await readBody(req, 7_500_000);
-      const title = typeof body.title === "string" ? body.title.trim() : "";
-      const description = typeof body.description === "string" ? body.description.trim() : "";
-      if (title.length > 100 || description.length > 300 || typeof body.active !== "boolean") {
-        send(res, 400, { error: "INVALID_PROMOTION_SETTINGS" }, origin);
-        return;
-      }
-      const { data: existingRow, error: existingError } = await supabase.from("system_settings")
-        .select("value").eq("key", "homepage_promotion").maybeSingle();
-      if (existingError) throw existingError;
-      const existing = existingRow?.value || {};
-      let imagePath = existing.imagePath || null;
-      let uploadedPath = null;
-      if (body.imageBase64 !== undefined) {
-        const mime = String(body.mimeType || "");
-        const extension = ({ "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" })[mime];
-        if (!extension || typeof body.imageBase64 !== "string" || body.imageBase64.length > 7_000_000
-            || !/^[A-Za-z0-9+/]+={0,2}$/.test(body.imageBase64)) {
-          send(res, 400, { error: "INVALID_PROMOTION_IMAGE" }, origin);
-          return;
-        }
-        const buffer = Buffer.from(body.imageBase64, "base64");
-        const validSignature = mime === "image/jpeg" ? buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff
-          : mime === "image/png" ? buffer.subarray(0, 8).equals(Buffer.from([137,80,78,71,13,10,26,10]))
-          : buffer.subarray(0, 4).toString("ascii") === "RIFF" && buffer.subarray(8, 12).toString("ascii") === "WEBP";
-        if (!buffer.length || buffer.length > 5 * 1024 * 1024 || !validSignature) {
-          send(res, 400, { error: "INVALID_PROMOTION_IMAGE" }, origin);
-          return;
-        }
-        uploadedPath = `homepage/${randomBytes(16).toString("hex")}.${extension}`;
-        const { error: uploadError } = await supabase.storage.from("wifi-promotions").upload(uploadedPath, buffer, {
-          contentType: mime, cacheControl: "3600", upsert: false,
-        });
-        if (uploadError) throw uploadError;
-        imagePath = uploadedPath;
-      }
-      if (body.active && !imagePath) {
-        send(res, 400, { error: "PROMOTION_IMAGE_REQUIRED" }, origin);
-        return;
-      }
-      const id = uploadedPath || (body.active && existing.active !== true)
-        ? randomBytes(12).toString("hex")
-        : (existing.id || randomBytes(12).toString("hex"));
-      const value = { id, title, description, active: body.active, imagePath, updatedAt: new Date().toISOString() };
-      const { error: saveError } = await supabase.from("system_settings").upsert({
-        key: "homepage_promotion", value, updated_by: user.id, updated_at: value.updatedAt,
-      }, { onConflict: "key" });
-      if (saveError) {
-        if (uploadedPath) await supabase.storage.from("wifi-promotions").remove([uploadedPath]);
-        throw saveError;
-      }
-      if (uploadedPath && existing.imagePath && existing.imagePath !== uploadedPath) {
-        const { error: removeError } = await supabase.storage.from("wifi-promotions").remove([existing.imagePath]);
-        if (removeError) console.error("Old promotion image cleanup failed:", removeError.message);
-      }
-      let imageUrl = null;
-      if (imagePath) {
-        const { data: signed, error: signedError } = await supabase.storage.from("wifi-promotions").createSignedUrl(imagePath, 86400);
-        if (signedError) throw signedError;
-        imageUrl = signed.signedUrl;
-      }
-      await recordAdminAction(user, "homepage_promotion_updated", "system_setting", "homepage_promotion", {
-        active: value.active, hasImage: Boolean(imagePath), replacedImage: Boolean(uploadedPath),
-      });
-      send(res, 200, { promotion: { id: value.id, title, description, active: value.active, imageUrl } }, origin);
-      return;
+      const user = await requireUser(req, res, origin, true); if (!user) return;
+      const body = await readBody(req, 7_500_000); const title = typeof body.title === "string" ? body.title.trim() : ""; const description = typeof body.description === "string" ? body.description.trim() : "";
+      if (title.length > 100 || description.length > 300 || typeof body.active !== "boolean") { send(res, 400, { error: "INVALID_PROMOTION_SETTINGS" }, origin); return; }
+      const mime = String(body.mimeType || ""); const extension = ({ "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" })[mime];
+      if (!extension || typeof body.imageBase64 !== "string" || body.imageBase64.length > 7_000_000 || !/^[A-Za-z0-9+/]+={0,2}$/.test(body.imageBase64)) { send(res, 400, { error: "INVALID_PROMOTION_IMAGE" }, origin); return; }
+      const buffer = Buffer.from(body.imageBase64, "base64"); const validSignature = mime === "image/jpeg" ? buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff : mime === "image/png" ? buffer.subarray(0, 8).equals(Buffer.from([137,80,78,71,13,10,26,10])) : buffer.subarray(0, 4).toString("ascii") === "RIFF" && buffer.subarray(8, 12).toString("ascii") === "WEBP";
+      if (!buffer.length || buffer.length > 5 * 1024 * 1024 || !validSignature) { send(res, 400, { error: "INVALID_PROMOTION_IMAGE" }, origin); return; }
+      const imagePath = "homepage/" + randomBytes(16).toString("hex") + "." + extension;
+      const { error: uploadError } = await supabase.storage.from("wifi-promotions").upload(imagePath, buffer, { contentType: mime, cacheControl: "3600", upsert: false }); if (uploadError) throw uploadError;
+      const { data: existingRow, error: existingError } = await supabase.from("system_settings").select("value").eq("key", "homepage_promotions").maybeSingle(); if (existingError) { await supabase.storage.from("wifi-promotions").remove([imagePath]); throw existingError; }
+      const stored = existingRow?.value; let items = Array.isArray(stored) ? stored : Array.isArray(stored?.items) ? stored.items : [];
+      if (!items.length) { const { data: legacyRow, error: legacyError } = await supabase.from("system_settings").select("value").eq("key", "homepage_promotion").maybeSingle(); if (legacyError) { await supabase.storage.from("wifi-promotions").remove([imagePath]); throw legacyError; } const legacy = legacyRow?.value || {}; if (legacy.id && legacy.imagePath) items = [{ ...legacy }]; }
+      const item = { id: randomBytes(12).toString("hex"), title, description, active: body.active, imagePath, createdAt: new Date().toISOString() }; const nextItems = [...items, item]; const updatedAt = new Date().toISOString();
+      const { error: saveError } = await supabase.from("system_settings").upsert({ key: "homepage_promotions", value: nextItems, updated_by: user.id, updated_at: updatedAt }, { onConflict: "key" }); if (saveError) { await supabase.storage.from("wifi-promotions").remove([imagePath]); throw saveError; }
+      const { data: signed, error: signedError } = await supabase.storage.from("wifi-promotions").createSignedUrl(imagePath, 86400); if (signedError) throw signedError;
+      await recordAdminAction(user, "homepage_promotion_created", "system_setting", item.id, { active: item.active, hasImage: true }); send(res, 200, { promotion: { ...item, imageUrl: signed.signedUrl } }, origin); return;
     }
 
+    if (req.method === "DELETE" && url.pathname === "/api/admin/promotion") {
+      const user = await requireUser(req, res, origin, true); if (!user) return; const body = await readBody(req);
+      if (typeof body.id !== "string" || !body.id.trim()) { send(res, 400, { error: "INVALID_PROMOTION_ID" }, origin); return; }
+      const { data: existingRow, error: existingError } = await supabase.from("system_settings").select("value").eq("key", "homepage_promotions").maybeSingle(); if (existingError) throw existingError;
+      const stored = existingRow?.value; let items = Array.isArray(stored) ? stored : Array.isArray(stored?.items) ? stored.items : [];
+      if (!items.length) { const { data: legacyRow, error: legacyError } = await supabase.from("system_settings").select("value").eq("key", "homepage_promotion").maybeSingle(); if (legacyError) throw legacyError; const legacy = legacyRow?.value || {}; if (legacy.id && legacy.imagePath) items = [{ ...legacy }]; }
+      const target = items.find((item) => item.id === body.id); if (!target) { send(res, 404, { error: "PROMOTION_NOT_FOUND" }, origin); return; }
+      const nextItems = items.filter((item) => item.id !== body.id); const updatedAt = new Date().toISOString();
+      const { error: saveError } = await supabase.from("system_settings").upsert({ key: "homepage_promotions", value: nextItems, updated_by: user.id, updated_at: updatedAt }, { onConflict: "key" }); if (saveError) throw saveError;
+      if (target.imagePath) { const { error: removeError } = await supabase.storage.from("wifi-promotions").remove([target.imagePath]); if (removeError) console.error("Promotion image cleanup failed:", removeError.message); }
+      await recordAdminAction(user, "homepage_promotion_deleted", "system_setting", body.id, {}); send(res, 200, { success: true }, origin); return;
+    }
     if (req.method === "GET" && url.pathname === "/api/payment-options") {
       const { data, error } = await supabase.from("system_settings").select("value").eq("key", "manual_payment_methods").maybeSingle();
       if (error) throw error;
