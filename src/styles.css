@@ -748,9 +748,23 @@
 @media(max-width:760px){.manual-payment-columns{grid-template-columns:1fr}.manual-payment-settings-form>.button{width:100%}}
 
 
-/* Payment dialog: allow customers to scroll through all payment details on small and tall screens. */
-.payment-modal{display:flex;align-items:flex-start;justify-content:center;overflow-y:auto;overscroll-behavior:contain;padding:12px;-webkit-overflow-scrolling:touch}
-.payment-modal .modal-card{max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contain;margin:auto 0;-webkit-overflow-scrolling:touch}
+/* Payment dialog: keep the backdrop fixed and make the complete form independently scrollable. */
+.payment-modal{
+  position:fixed;inset:0;display:flex;align-items:flex-start;justify-content:center;
+  overflow-x:hidden;overflow-y:auto;overscroll-behavior-y:contain;
+  padding:12px 12px max(12px,env(safe-area-inset-bottom));
+  -webkit-overflow-scrolling:touch;touch-action:pan-y;
+}
+.payment-modal .modal-card{
+  width:min(440px,100%);max-height:calc(100vh - 24px);
+  max-height:calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  min-height:0;flex:0 0 auto;overflow-x:hidden;overflow-y:auto;
+  overscroll-behavior-y:contain;touch-action:pan-y;
+  margin:0 auto;-webkit-overflow-scrolling:touch;
+}
+.payment-modal .modal-header{position:sticky;top:0;z-index:2;background:#fff;padding:2px 0 8px}
+.payment-modal form{padding-bottom:12px;min-height:0}
+.payment-modal .payment-method-choice:not(:disabled){pointer-events:auto;touch-action:manipulation}
 
 /* Homepage promotion modal */
 .promotion-modal-backdrop{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(8,22,38,.76);backdrop-filter:blur(5px)}
@@ -833,9 +847,11 @@
 .native-bottom-nav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:0;background:transparent;color:#8192a3;font-size:9px;font-weight:800}
 .native-bottom-nav button.active{color:#087fc4}.native-bottom-nav button.active svg{stroke-width:2.7}
 .native-app-shell .modal-backdrop{align-items:center;padding:18px}.native-app-shell .modal-card{width:min(440px,100%);border-radius:22px}
-/* Keep the full payment form reachable on short Android screens and when the keyboard is open. */
-.native-app-shell .payment-modal{align-items:flex-start!important;justify-content:center;overflow-y:auto;overscroll-behavior:contain;padding: max(12px, env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom));-webkit-overflow-scrolling:touch}
-.native-app-shell .payment-modal .modal-card{width:min(440px,100%);max-height:calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));overflow-y:auto;overscroll-behavior:contain;flex-shrink:0;margin:auto 0;padding-bottom:calc(20px + env(safe-area-inset-bottom));-webkit-overflow-scrolling:touch}
-.native-app-shell .payment-modal form{padding-bottom:8px}
-@media(max-height:700px){.native-app-shell .payment-modal{padding-top:8px;padding-bottom:8px}.native-app-shell .payment-modal .modal-card{max-height:calc(100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom));border-radius:16px;padding:16px}}
+/* Android: reserve room for system bars and keep the submit button reachable. */
+.native-app-shell .payment-modal{padding-top:max(12px,env(safe-area-inset-top));padding-bottom:max(12px,env(safe-area-inset-bottom))}
+.native-app-shell .payment-modal .modal-card{padding-bottom:calc(20px + env(safe-area-inset-bottom))}
+@media(max-height:700px){
+  .native-app-shell .payment-modal{padding-top:8px;padding-bottom:8px}
+  .native-app-shell .payment-modal .modal-card{max-height:calc(100vh - 16px);max-height:calc(100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom));border-radius:16px;padding:16px}
+}
 @media(min-width:761px){.native-app-shell{max-width:480px;margin:0 auto;min-height:100dvh;box-shadow:0 0 50px rgba(0,0,0,.08)}.native-app-shell .native-bottom-nav{left:50%;right:auto;transform:translateX(-50%);width:min(480px,100%)}}
