@@ -39,10 +39,8 @@ jobs:
           packages: ''
       - name: Install dependencies
         run: npm install --no-audit --no-fund
-      - name: Generate app icons and splash screens
-        run: |
-          node scripts/generate-mobile-assets.mjs
-          npx capacitor-assets generate
+      - name: Generate source icon and splash images
+        run: node scripts/generate-mobile-assets.mjs
       - name: Build web app
         env:
           VITE_SUPABASE_URL: https://pnizjjgonfgjzsmiifyo.supabase.co
@@ -51,6 +49,8 @@ jobs:
         run: npm run build
       - name: Create Android project
         run: npx cap add android
+      - name: Generate Android and iOS app icons
+        run: npx capacitor-assets generate
       - name: Sync Android project
         run: npx cap sync android
       - name: Build debug APK
@@ -76,10 +76,8 @@ jobs:
           node-version: 22
       - name: Install dependencies
         run: npm install --no-audit --no-fund
-      - name: Generate app icons and splash screens
-        run: |
-          node scripts/generate-mobile-assets.mjs
-          npx capacitor-assets generate
+      - name: Generate source icon and splash images
+        run: node scripts/generate-mobile-assets.mjs
       - name: Build web app
         env:
           VITE_SUPABASE_URL: https://pnizjjgonfgjzsmiifyo.supabase.co
@@ -88,6 +86,8 @@ jobs:
         run: npm run build
       - name: Create iOS project
         run: npx cap add ios
+      - name: Generate iOS app icons
+        run: npx capacitor-assets generate
       - name: Sync iOS project
         run: npx cap sync ios
       - name: Build iOS simulator app
