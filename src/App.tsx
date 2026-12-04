@@ -556,7 +556,7 @@ export default function App() {
   };
 
   const handleSignOut = async () => { await supabase.auth.signOut(); setMode("customer"); setSection("overview"); setCustomerView("home"); setCustomerMenuOpen(false); window.history.replaceState({ ...(window.history.state || {}), skynetWifiView: "home" }, "", "/"); notify("Vous êtes déconnecté."); };
-  const startPurchase = async () => {
+  const startPurchase = () => {
     if (!chosenPlan || chosenPlan.price == null || Number(chosenPlan.price) <= 0) {
       fail("Ce forfait n’a pas encore de tarif. Contactez le gestionnaire ou choisissez un forfait tarifé.");
       return;
@@ -564,23 +564,27 @@ export default function App() {
     if (!session) { openAuth("customer"); return; }
     setPhone(profile?.phone || "");
     setError("");
-    try {
-      // Refresh payment configuration before showing the choices so manual methods
-      // are not left disabled by the initial, still-loading default state.
-      const response = await fetch(`${API_URL}/api/payment-options`, { cache: "no-store" });
-      if (!response.ok) throw new Error("Impossible de charger les moyens de paiement. Réessayez.");
-      const options = await response.json() as PaymentOptions;
-      setPaymentOptions(options);
-      const preferred = options.manual.moncash.enabled ? "manual_moncash"
-        : options.manual.natcash.enabled ? "manual_natcash"
-        : options.tranzak.enabled ? "tranzak_moncash" : "tranzak_moncash";
-      setPaymentMethod(preferred);
-      setTransactionId("");
-      setReceiptFile(null);
-      setPaymentOpen(true);
-    } catch (e) {
-      fail((e as Error).message || "Impossible de charger les moyens de paiement.");
-    }
+    setTransactionId("");
+    setReceiptFile(null);
+    // Open the payment sheet immediately. A slow/unavailable API must never
+    // prevent the customer from opening the payment page.
+    setPaymentMethod("manual_moncash");
+    setPaymentOpen(true);
+    fetch(`${API_URL}/api/payment-options`, { cache: "no-store" })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("Impossible de charger les moyens de paiement.");
+        return await response.json() as PaymentOptions;
+      })
+      .then((options) => {
+        setPaymentOptions(options);
+        const preferred = options.manual.moncash.enabled ? "manual_moncash"
+          : options.manual.natcash.enabled ? "manual_natcash"
+          : options.tranzak.enabled ? "tranzak_moncash" : "manual_moncash";
+        setPaymentMethod(preferred);
+      })
+      .catch((e) => {
+        fail((e as Error).message || "Les moyens de paiement ne sont pas disponibles. Réessayez.");
+      });
   };
   const submitPayment = async (event: React.FormEvent) => {
     event.preventDefault();
