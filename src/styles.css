@@ -802,6 +802,23 @@
 .native-section-title{display:flex;justify-content:space-between;align-items:end;gap:12px}
 .native-section-title h2{margin:5px 0 0;font-size:19px;color:#fff}
 .native-section-title button{display:flex;align-items:center;gap:4px;border:0;background:none;color:#6de0eb;font-size:11px;font-weight:800}
+.native-record-summary{margin:18px 16px 0;padding:15px;border:1px solid #e4edf5;border-radius:17px;background:#fff;box-shadow:0 5px 18px rgba(10,45,75,.05)}
+.native-record-summary-heading{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.native-record-summary-heading>div{display:grid;gap:4px}
+.native-record-summary-heading span,.native-latest-record>div>small{font-size:9px;font-weight:900;letter-spacing:1px;color:#1685c7}
+.native-record-summary-heading small{font-size:10px;color:#8797a7}
+.native-record-summary-heading button{display:flex;align-items:center;gap:5px;border:0;background:#eef7fd;color:#1678b8;border-radius:8px;padding:7px 9px;font-size:10px;font-weight:800}
+.native-record-counts{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:13px 0}
+.native-record-counts button{display:grid;gap:4px;text-align:left;padding:12px;border:1px solid #e7eef5;border-radius:12px;background:#f8fbfe;color:#23425d}
+.native-record-counts b{font-size:22px;color:#0c6fae}
+.native-record-counts span{font-size:10px;color:#71869a}
+.native-latest-record{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:11px 0;border-top:1px solid #edf1f5}
+.native-latest-record>div{display:grid;gap:4px;min-width:0}
+.native-latest-record>div>b{font-size:11px;color:#25445f}
+.native-latest-record>div>span{font-size:9px;color:#8797a7}
+.native-record-empty{margin:12px 0 3px;color:#8797a7;font-size:11px;line-height:1.5}
+.native-customer-reference{margin:10px 0 0;padding-top:10px;border-top:1px solid #edf1f5;color:#73879a;font-size:10px}
+.native-customer-reference b{color:#1a6fa7;letter-spacing:.4px}
 .native-app-shell .plans-section{padding:24px 16px 18px;margin:0}
 .native-app-shell .plans-section .section-heading{display:block;margin-bottom:16px}
 .native-app-shell .plans-section .section-heading .eyebrow{display:none}
