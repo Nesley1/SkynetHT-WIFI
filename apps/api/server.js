@@ -1017,7 +1017,27 @@ const server = createServer(async (req, res) => {
         .order("created_at", { ascending: false })
         .limit(100);
       if (error) throw error;
-      send(res, 200, { tickets: data || [] }, origin);
+      const userIds = [...new Set((data || []).map((ticket) => ticket.user_id).filter(Boolean))];
+      const paymentIds = [...new Set((data || []).map((ticket) => ticket.payment_id).filter(Boolean))];
+      const [profilesResult, paymentsResult] = await Promise.all([
+        userIds.length
+          ? supabase.from("profiles").select("id,full_name,customer_reference").in("id", userIds)
+          : Promise.resolve({ data: [], error: null }),
+        paymentIds.length
+          ? supabase.from("payments").select("id,payment_method").in("id", paymentIds)
+          : Promise.resolve({ data: [], error: null }),
+      ]);
+      if (profilesResult.error) throw profilesResult.error;
+      if (paymentsResult.error) throw paymentsResult.error;
+      const profilesById = new Map((profilesResult.data || []).map((profile) => [profile.id, profile]));
+      const paymentsById = new Map((paymentsResult.data || []).map((payment) => [payment.id, payment]));
+      const tickets = (data || []).map((ticket) => ({
+        ...ticket,
+        customer_name: profilesById.get(ticket.user_id)?.full_name || null,
+        customer_reference: profilesById.get(ticket.user_id)?.customer_reference || null,
+        payment_method: paymentsById.get(ticket.payment_id)?.payment_method || null,
+      }));
+      send(res, 200, { tickets }, origin);
       return;
     }
 
