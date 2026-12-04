@@ -776,6 +776,17 @@ export default function App() {
               <button onClick={()=>setCustomerView("requests")}><span><CreditCard size={20}/></span><b>Mes demandes</b><small>Suivi paiement</small></button>
               <button onClick={()=>setCustomerView("account")}><span><UserRound size={20}/></span><b>Mon profil</b><small>Compte & sécurité</small></button>
             </div>
+            <section className="native-record-summary">
+              <div className="native-record-summary-heading"><div><span>VOTRE ACTIVITÉ</span><small>Informations liées à votre compte</small></div><button onClick={loadMyRecords}><RefreshCw size={14}/> Actualiser</button></div>
+              <div className="native-record-counts">
+                <button onClick={()=>setCustomerView("requests")}><b>{myPayments.length}</b><span>Demandes de paiement</span></button>
+                <button onClick={()=>setCustomerView("tickets")}><b>{myTickets.length}</b><span>Tickets Wi-Fi</span></button>
+              </div>
+              {myPayments[0] && <div className="native-latest-record"><div><small>DERNIÈRE DEMANDE</small><b>{myPayments[0].wifi_plans?.name || "Forfait Wi-Fi"}</b><span>{date(myPayments[0].created_at)} · {money(Number(myPayments[0].amount),myPayments[0].currency)}</span></div><Status value={myPayments[0].status}/></div>}
+              {myTickets[0] && <div className="native-latest-record"><div><small>DERNIER TICKET</small><b>{myTickets[0].router_username || "Code en préparation"}</b><span>{myTickets[0].wifi_plans?.name || "Forfait Wi-Fi"} · {date(myTickets[0].issued_at)}</span></div><Status value={myTickets[0].status}/></div>}
+              {!myPayments.length && !myTickets.length && <p className="native-record-empty">Aucune demande ni ticket n’est encore associé à ce compte.</p>}
+              {profile?.customer_reference && <p className="native-customer-reference">Référence client : <b>{profile.customer_reference}</b></p>}
+            </section>
             <div className="native-section-title"><div><span>POUR VOUS</span><h2>Nos forfaits Wi-Fi</h2></div><button onClick={()=>document.getElementById("forfaits")?.scrollIntoView({behavior:"smooth"})}>Tout voir <ArrowRight size={14}/></button></div>
           </section>}
           <section className={`hero ${customerView !== "home" ? "hidden-customer-view" : ""}`}>
