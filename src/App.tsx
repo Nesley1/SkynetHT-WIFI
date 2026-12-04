@@ -464,6 +464,7 @@ export default function App() {
   };
 
   const goCustomerView = (view: "home" | "account" | "tickets" | "requests") => {
+    setPaymentOpen(false);
     if (view !== customerView) window.history.pushState({ ...(window.history.state || {}), skynetWifiView: view }, "", window.location.href);
     setCustomerView(view);
     setCustomerMenuOpen(false);
@@ -555,17 +556,31 @@ export default function App() {
   };
 
   const handleSignOut = async () => { await supabase.auth.signOut(); setMode("customer"); setSection("overview"); setCustomerView("home"); setCustomerMenuOpen(false); window.history.replaceState({ ...(window.history.state || {}), skynetWifiView: "home" }, "", "/"); notify("Vous êtes déconnecté."); };
-  const startPurchase = () => {
+  const startPurchase = async () => {
     if (!chosenPlan || chosenPlan.price == null || Number(chosenPlan.price) <= 0) {
       fail("Ce forfait n’a pas encore de tarif. Contactez le gestionnaire ou choisissez un forfait tarifé.");
       return;
     }
     if (!session) { openAuth("customer"); return; }
     setPhone(profile?.phone || "");
-    const preferred = paymentOptions.tranzak.enabled ? "tranzak_moncash"
-      : paymentOptions.manual.moncash.enabled ? "manual_moncash"
-      : paymentOptions.manual.natcash.enabled ? "manual_natcash" : "tranzak_moncash";
-    setPaymentMethod(preferred); setTransactionId(""); setReceiptFile(null); setPaymentOpen(true); setError("");
+    setError("");
+    try {
+      // Refresh payment configuration before showing the choices so manual methods
+      // are not left disabled by the initial, still-loading default state.
+      const response = await fetch(`${API_URL}/api/payment-options`, { cache: "no-store" });
+      if (!response.ok) throw new Error("Impossible de charger les moyens de paiement. Réessayez.");
+      const options = await response.json() as PaymentOptions;
+      setPaymentOptions(options);
+      const preferred = options.manual.moncash.enabled ? "manual_moncash"
+        : options.manual.natcash.enabled ? "manual_natcash"
+        : options.tranzak.enabled ? "tranzak_moncash" : "tranzak_moncash";
+      setPaymentMethod(preferred);
+      setTransactionId("");
+      setReceiptFile(null);
+      setPaymentOpen(true);
+    } catch (e) {
+      fail((e as Error).message || "Impossible de charger les moyens de paiement.");
+    }
   };
   const submitPayment = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -852,10 +867,10 @@ export default function App() {
           <footer className={`footer ${customerView !== "home" ? "hidden-customer-view" : ""}`}><Brand/><span>© {new Date().getFullYear()} Skynet Wi-Fi. Tous droits réservés.</span><span>Support : contactez l’administrateur du réseau.</span></footer>
         </main>
         {Capacitor.isNativePlatform() && mode === "customer" && session && <nav className="native-bottom-nav" aria-label="Navigation application">
-          <button className={customerView === "home" ? "active" : ""} onClick={()=>setCustomerView("home")}><Wifi size={20}/><span>Accueil</span></button>
-          <button onClick={()=>{setCustomerView("home");setTimeout(()=>document.getElementById("forfaits")?.scrollIntoView({behavior:"smooth"}),50);}}><Zap size={20}/><span>Forfaits</span></button>
-          <button className={customerView === "tickets" ? "active" : ""} onClick={()=>setCustomerView("tickets")}><Ticket size={20}/><span>Tickets</span></button>
-          <button className={customerView === "account" ? "active" : ""} onClick={()=>setCustomerView("account")}><UserRound size={20}/><span>Compte</span></button>
+          <button className={customerView === "home" ? "active" : ""} onClick={()=>goCustomerView("home")}><Wifi size={20}/><span>Accueil</span></button>
+          <button onClick={()=>{goCustomerView("home");setTimeout(()=>document.getElementById("forfaits")?.scrollIntoView({behavior:"smooth"}),50);}}><Zap size={20}/><span>Forfaits</span></button>
+          <button className={customerView === "tickets" ? "active" : ""} onClick={()=>goCustomerView("tickets")}><Ticket size={20}/><span>Tickets</span></button>
+          <button className={customerView === "account" ? "active" : ""} onClick={()=>goCustomerView("account")}><UserRound size={20}/><span>Compte</span></button>
         </nav>}
         </>
       ) : (
