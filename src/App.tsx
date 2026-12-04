@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { Capacitor } from "@capacitor/core";
 
 import type { Session } from "@supabase/supabase-js";
 import { supabase, isSupabaseConfigured } from "./lib/supabase";
@@ -693,7 +694,7 @@ export default function App() {
   }
 
 
-  if (mode === "customer" && !session) {
+  if (Capacitor.isNativePlatform() && mode === "customer" && !session) {
     return (
       <div className="app-shell">
         <header className="topbar"><Brand /></header>
