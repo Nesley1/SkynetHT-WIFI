@@ -372,9 +372,10 @@ export default function App() {
       .then((result: { promotions: PublicPromotion[] }) => {
         if (!alive) return;
         const items = result.promotions || []; setPromotions(items);
-        const first = items.find((item) => item.active); setPromotion(first || null);
-        setPromotionIndex(first ? items.findIndex((item) => item.id === first.id) : 0);
-        if (first) { try { if (window.sessionStorage.getItem("skynet-wifi-promotion-dismissed") !== first.id) setPromotionVisible(true); } catch { setPromotionVisible(true); } }
+        const firstIndex = items.findIndex((item) => item.active && (() => { try { return window.sessionStorage.getItem("skynet-wifi-promotion-dismissed") !== item.id; } catch { return true; } })());
+        const first = firstIndex >= 0 ? items[firstIndex] : null;
+        setPromotion(first); setPromotionIndex(Math.max(0, firstIndex));
+        setPromotionVisible(Boolean(first));
       }).catch(() => undefined);
     return () => { alive = false; };
   }, [mode]);
