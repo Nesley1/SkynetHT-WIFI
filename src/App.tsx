@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Capacitor } from "@capacitor/core";
+import { App as CapacitorApp } from "@capacitor/app";
 
 import type { Session } from "@supabase/supabase-js";
 import { supabase, isSupabaseConfigured } from "./lib/supabase";
@@ -215,6 +216,37 @@ export default function App() {
     fetch(`${API_URL}/health`).then((r) => r.ok ? r.json() : Promise.reject()).then(() => alive && setApiHealth("online")).catch(() => alive && setApiHealth("offline"));
     return () => { alive = false; listener.subscription.unsubscribe(); window.removeEventListener("popstate", handleCustomerPopState); };
   }, []);
+
+  // Handle the Android/iOS hardware back button inside the app instead of
+  // letting the WebView close the application while a customer is browsing.
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+    let active = true;
+    let backButtonListener: { remove: () => Promise<void> } | undefined;
+    CapacitorApp.addListener("backButton", () => {
+      if (paymentOpen) { setPaymentOpen(false); return; }
+      if (authOpen) {
+        if (Capacitor.isNativePlatform() && mode === "customer" && !session) return;
+        setAuthOpen(false);
+        return;
+      }
+      if (customerMenuOpen) { setCustomerMenuOpen(false); return; }
+      if (mode === "admin") {
+        setMode("customer");
+        window.history.replaceState({ ...(window.history.state || {}), skynetWifiView: "home" }, "", "/");
+        return;
+      }
+      if (customerView !== "home") { window.history.back(); return; }
+      CapacitorApp.exitApp();
+    }).then((listener) => {
+      if (active) backButtonListener = listener;
+      else void listener.remove();
+    });
+    return () => {
+      active = false;
+      void backButtonListener?.remove();
+    };
+  }, [paymentOpen, authOpen, customerMenuOpen, mode, customerView, session]);
 
   useEffect(() => {
     let alive = true;
@@ -455,7 +487,7 @@ export default function App() {
     setReportPreviewReady(true);
     if (printNow) popup.onload = () => { popup.focus(); popup.print(); };
   };
-  const canOpenAdminDashboard = profile?.role === "admin" && profile.email?.trim().toLowerCase() === "nesleyestime1@gmail.com";
+  const canOpenAdminDashboard = profile?.role === "admin";
   const openAdminDashboard = () => {
     if (!canOpenAdminDashboard) return;
     window.history.pushState({}, "", "/admin");
@@ -1006,7 +1038,13 @@ function Stat({icon,label,value,note,tone}:{icon:React.ReactNode;label:string;va
   return <div className="stat-card"><div className={`stat-icon ${tone}`}>{icon}</div><span>{label}</span><strong>{value}</strong><small>{note}</small></div>;
 }
 function Status({value}:{value:string}) { return <span className={`record-status status-${value}`}>{statusLabel(value)}</span>; }
-function Toast({message,onClose}:{message:string;onClose:()=>void}) { return <div className="toast"><CheckCircle2 size={18}/>{message}<button onClick={onClose}><X size={15}/></button></div>; }
+function Toast({message,onClose}:{message:string;onClose:()=>void}) {
+  useEffect(() => {
+    const timeout = window.setTimeout(onClose, 4000);
+    return () => window.clearTimeout(timeout);
+  }, [message, onClose]);
+  return <div className="toast" role="status" aria-live="polite"><CheckCircle2 size={18}/>{message}<button onClick={onClose} aria-label="Fermer la notification"><X size={15}/></button></div>;
+}
 function Modal({title,onClose,children,className=""}:{title:string;onClose:()=>void;children:React.ReactNode;className?:string}) {
   return <div className={"modal-backdrop "+className} onMouseDown={e=>{if(e.target===e.currentTarget)onClose();}}><div className="modal-card"><div className="modal-header"><h2>{title}</h2><button className="icon-button" onClick={onClose}><X size={19}/></button></div>{children}</div></div>;
 }
