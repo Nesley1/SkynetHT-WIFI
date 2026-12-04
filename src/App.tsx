@@ -44,8 +44,8 @@ type Summary = {
   totalTickets: number; activePlans: number; revenue: { HTG: number; USD: number };
 };
 type ApiError = Error & { status?: number };
-type PromotionSettings = { id: string | null; title: string; description: string; active: boolean; imageUrl: string | null };
-type PublicPromotion = { id: string; title: string; description: string; imageUrl: string };
+type PromotionSettings = { id: string; title: string; description: string; active: boolean; imageUrl: string; imagePath?: string };
+type PublicPromotion = PromotionSettings;
 
 const sections: { id: Section; label: string; icon: typeof LayoutDashboard }[] = [
   { id: "overview", label: "Vue d’ensemble", icon: LayoutDashboard },
@@ -153,7 +153,9 @@ export default function App() {
   const [ticketDeviceDrafts, setTicketDeviceDrafts] = useState<Record<string, string>>({});
   const [hotspotScript, setHotspotScript] = useState("");
   const [hotspotScriptOpen, setHotspotScriptOpen] = useState(false);
-  const [promotion, setPromotion] = useState<PromotionSettings>({ id: null, title: "", description: "", active: false, imageUrl: null });
+  const [promotion, setPromotion] = useState<PromotionSettings | null>(null);
+  const [promotions, setPromotions] = useState<PromotionSettings[]>([]);
+  const [promotionIndex, setPromotionIndex] = useState(0);
   const [promotionTitle, setPromotionTitle] = useState("");
   const [promotionDescription, setPromotionDescription] = useState("");
   const [promotionActive, setPromotionActive] = useState(false);
@@ -341,15 +343,13 @@ export default function App() {
         api<{ plans: Plan[] }>("/api/admin/plans"),
         api<{globalDiscount:number;discounts:{user_id:string;percent:number;enabled:boolean}[];notices:{id:string;scope:string;user_id:string|null;reason:string;active:boolean;created_at:string}[]}>("/api/admin/customer-benefits"),
         api<PaymentOptions["manual"]>("/api/admin/manual-payment-settings"),
-        api<{ promotion: PromotionSettings }>("/api/admin/promotion").catch(() => ({ promotion: { id: null, title: "", description: "", active: false, imageUrl: null } })),
+        api<{ promotions: PromotionSettings[] }>("/api/admin/promotion").catch(() => ({ promotions: [] })),
       ]);
       setSummary(s); setCustomers(c.customers); setPayments(p.payments); setTickets(t.tickets); setAdminPlans(pl.plans);
       setGlobalDiscount(String(benefits.globalDiscount || 0)); setIndividualDiscounts(benefits.discounts); setServiceNotices(benefits.notices);
       setManualPaymentSettings(manualSettings);
-      setPromotion(promo.promotion);
-      setPromotionTitle(promo.promotion.title || "");
-      setPromotionDescription(promo.promotion.description || "");
-      setPromotionActive(promo.promotion.active === true);
+      setPromotions(promo.promotions || []);
+      setPromotion(null); setPromotionTitle(""); setPromotionDescription(""); setPromotionActive(true);
       setTicketPlanId((current) => current || pl.plans.find((plan) => plan.is_active)?.id || "");
     } catch (e) { fail((e as Error).message); }
     finally { setBusy(false); }
@@ -369,40 +369,39 @@ export default function App() {
     if (mode !== "customer") return;
     let alive = true;
     fetch(`${API_URL}/api/promotion`).then((response) => response.ok ? response.json() : Promise.reject())
-      .then((result: { promotion: PublicPromotion | null }) => {
-        if (!alive || !result.promotion) return;
-        setPromotionVisible(false);
-        setPromotion({ id: result.promotion.id, title: result.promotion.title, description: result.promotion.description, active: true, imageUrl: result.promotion.imageUrl });
-        try {
-          if (window.sessionStorage.getItem("skynet-wifi-promotion-dismissed") !== result.promotion.id) setPromotionVisible(true);
-        } catch { setPromotionVisible(true); }
+      .then((result: { promotions: PublicPromotion[] }) => {
+        if (!alive) return;
+        const items = result.promotions || []; setPromotions(items);
+        const first = items.find((item) => item.active); setPromotion(first || null);
+        setPromotionIndex(first ? items.findIndex((item) => item.id === first.id) : 0);
+        if (first) { try { if (window.sessionStorage.getItem("skynet-wifi-promotion-dismissed") !== first.id) setPromotionVisible(true); } catch { setPromotionVisible(true); } }
       }).catch(() => undefined);
     return () => { alive = false; };
   }, [mode]);
 
   const closePromotion = () => {
-    if (promotion.id) {
-      try { window.sessionStorage.setItem("skynet-wifi-promotion-dismissed", promotion.id); } catch { /* local storage may be unavailable */ }
-    }
-    setPromotionVisible(false);
+    if (promotion?.id) { try { window.sessionStorage.setItem("skynet-wifi-promotion-dismissed", promotion.id); } catch { /* storage unavailable */ } }
+    const nextIndex = promotions.findIndex((item, index) => index > promotionIndex && item.active && (() => { try { return window.sessionStorage.getItem("skynet-wifi-promotion-dismissed") !== item.id; } catch { return true; } })());
+    if (nextIndex >= 0) { setPromotionIndex(nextIndex); setPromotion(promotions[nextIndex]); setPromotionVisible(true); } else setPromotionVisible(false);
   };
 
   const savePromotion = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (promotionFile && (!promotionFile.type.startsWith("image/") || promotionFile.size > 5 * 1024 * 1024)) {
-      fail("Choisissez une image PNG, JPG ou WebP de 5 Mo maximum."); return;
-    }
+    if (!promotionFile || !["image/png", "image/jpeg", "image/webp"].includes(promotionFile.type) || promotionFile.size > 5 * 1024 * 1024) { fail("Choisissez une image PNG, JPG ou WebP de 5 Mo maximum."); return; }
     setBusy(true); fail("");
     try {
-      const imageBase64 = promotionFile ? await fileToBase64(promotionFile) : undefined;
-      const result = await api<{ promotion: PromotionSettings }>("/api/admin/promotion", {
-        method: "PUT",
-        body: JSON.stringify({ title: promotionTitle, description: promotionDescription, active: promotionActive, ...(imageBase64 ? { imageBase64, mimeType: promotionFile?.type, fileName: promotionFile?.name } : {}) }),
-      });
-      setPromotion(result.promotion); setPromotionFile(null);
-      notify("Popup promotion mis à jour.");
-    } catch (e) { fail((e as Error).message); }
-    finally { setBusy(false); }
+      const imageBase64 = await fileToBase64(promotionFile);
+      await api("/api/admin/promotion", { method: "PUT", body: JSON.stringify({ title: promotionTitle, description: promotionDescription, active: promotionActive, imageBase64, mimeType: promotionFile.type, fileName: promotionFile.name }) });
+      setPromotionFile(null); setPromotionTitle(""); setPromotionDescription(""); setPromotionActive(true);
+      notify("Nouvelle affiche promotionnelle ajoutée."); await loadAdmin();
+    } catch (e) { fail((e as Error).message); } finally { setBusy(false); }
+  };
+
+  const deletePromotion = async (id: string) => {
+    if (!window.confirm("Supprimer définitivement cette affiche promotionnelle ?")) return;
+    setBusy(true); fail("");
+    try { await api("/api/admin/promotion", { method: "DELETE", body: JSON.stringify({ id }) }); notify("Affiche supprimée."); await loadAdmin(); }
+    catch (e) { fail((e as Error).message); } finally { setBusy(false); }
   };
 
   const activePlans = useMemo(() => plans.filter((p) => p.is_active), [plans]);
@@ -817,7 +816,7 @@ export default function App() {
       {mode === "customer" ? (
         <>
         <main className="customer-page">
-          {promotionVisible && promotion.active && promotion.imageUrl && <div className="promotion-modal-backdrop" role="presentation"><section className="promotion-modal" role="dialog" aria-modal="true" aria-label={promotion.title || "Promotion Skynet Wi-Fi"}><button className="promotion-modal-close" type="button" aria-label="Fermer la promotion" onClick={closePromotion}><X size={21}/></button><img src={promotion.imageUrl} alt={promotion.title || "Affiche promotionnelle Skynet Wi-Fi"}/><div className="promotion-modal-copy">{promotion.title && <h2 id="promotion-modal-title">{promotion.title}</h2>}{promotion.description && <p>{promotion.description}</p>}</div></section></div>}
+          {promotionVisible && promotion?.active && promotion.imageUrl && <div className="promotion-modal-backdrop" role="presentation"><section className="promotion-modal" role="dialog" aria-modal="true" aria-label={promotion.title || "Promotion Skynet Wi-Fi"}><button className="promotion-modal-close" type="button" aria-label="Fermer la promotion" onClick={closePromotion}><X size={21}/></button><img src={promotion.imageUrl} alt={promotion.title || "Affiche promotionnelle Skynet Wi-Fi"}/><div className="promotion-modal-copy">{promotion.title && <h2 id="promotion-modal-title">{promotion.title}</h2>}{promotion.description && <p>{promotion.description}</p>}{promotions.filter(item=>item.active).length>1 && <div className="promotion-modal-pagination"><button type="button" onClick={()=>{const list=promotions.filter(item=>item.active);const index=list.findIndex(item=>item.id===promotion.id);const next=list[(index-1+list.length)%list.length];setPromotion(next);setPromotionIndex(promotions.findIndex(item=>item.id===next.id));}}>←</button><span>{promotions.filter(item=>item.active).findIndex(item=>item.id===promotion.id)+1} / {promotions.filter(item=>item.active).length}</span><button type="button" onClick={()=>{const list=promotions.filter(item=>item.active);const index=list.findIndex(item=>item.id===promotion.id);const next=list[(index+1)%list.length];setPromotion(next);setPromotionIndex(promotions.findIndex(item=>item.id===next.id));}}>→</button></div>}</div></section></div>}
           {Capacitor.isNativePlatform() && session && customerView === "home" && <section className="native-home-panel">
             <div className="native-home-greeting"><div><span>ESPACE CLIENT</span><h1>Bonjour{profile?.full_name ? ", " + profile.full_name.split(" ")[0] : ""} 👋</h1><p>Votre connexion Skynet, en quelques gestes.</p></div><div className="native-user-avatar"><UserRound size={22}/></div></div>
             <div className="native-status-card"><div className="native-status-icon"><Wifi size={23}/></div><div><b>Votre espace Wi-Fi</b><span>Gérez vos forfaits et vos tickets ici.</span></div><span className="native-status-pill">ESPACE CLIENT</span></div>
@@ -940,12 +939,18 @@ export default function App() {
               <form className="panel create-ticket-form promotion-admin-form" onSubmit={savePromotion}>
                 <div><label>Titre (facultatif)</label><input value={promotionTitle} maxLength={100} onChange={e=>setPromotionTitle(e.target.value)} placeholder="Ex. Offre spéciale Skynet Wi-Fi"/></div>
                 <div><label>Description (facultatif)</label><textarea value={promotionDescription} maxLength={300} onChange={e=>setPromotionDescription(e.target.value)} rows={3} placeholder="Ajoutez un court message sous l’affiche."/></div>
-                <div><label>Affiche promotionnelle (PNG, JPG ou WebP · 5 Mo maximum)</label><input type="file" accept="image/png,image/jpeg,image/webp" onChange={e=>setPromotionFile(e.target.files?.[0] || null)}/>{promotionFile && <small>Nouvelle image : {promotionFile.name}</small>}</div>
-                {promotion.imageUrl && <div className="promotion-admin-preview"><b>Affiche actuelle</b><img src={promotion.imageUrl} alt="Aperçu de l’affiche promotionnelle actuelle"/></div>}
-                <label className="manual-payment-toggle"><input type="checkbox" checked={promotionActive} onChange={e=>setPromotionActive(e.target.checked)}/><span>Afficher ce popup aux visiteurs</span></label>
-                <button className="button button-primary" disabled={busy}>{busy?"Enregistrement…":"Enregistrer la promotion"}</button>
-                <small>Une nouvelle affiche remplacera l’ancienne. Après fermeture, le popup reste fermé pendant cette session de navigation.</small>
+                <div><label>Nouvelle affiche (PNG, JPG ou WebP · 5 Mo maximum)</label><input type="file" accept="image/png,image/jpeg,image/webp" required onChange={e=>setPromotionFile(e.target.files?.[0] || null)}/>{promotionFile && <small>Image sélectionnée : {promotionFile.name}</small>}</div>
+                <label className="manual-payment-toggle"><input type="checkbox" checked={promotionActive} onChange={e=>setPromotionActive(e.target.checked)}/><span>Afficher cette affiche aux visiteurs</span></label>
+                <button className="button button-primary" disabled={busy}>{busy?"Enregistrement…":"Ajouter l’affiche"}</button>
+                <small>Chaque nouvelle affiche est ajoutée à la liste. Vous pouvez en conserver plusieurs et supprimer chacune séparément.</small>
               </form>
+              <div className="promotion-admin-list"><h3>Affiches enregistrées ({promotions.length})</h3>
+                {promotions.length===0 ? <p>Aucune affiche enregistrée pour le moment.</p> : promotions.map(item=><article className="promotion-admin-item" key={item.id}>
+                  <img src={item.imageUrl} alt={item.title || "Affiche promotionnelle"}/>
+                  <div className="promotion-admin-item-copy"><b>{item.title || "Sans titre"}</b><small>{item.description || "Aucune description"}</small><span>{item.active?"Visible aux visiteurs":"Masquée"}</span></div>
+                  <button type="button" className="button button-danger" disabled={busy} onClick={()=>deletePromotion(item.id)}>Supprimer</button>
+                </article>)}
+              </div>
             </div>}
             {section==="benefits"&&<div className="dashboard-content">
               <div className="section-intro"><div><h2>Rabais et informations clients</h2><p>Gérez les réductions et informez les clients des interruptions de service.</p></div></div>
