@@ -38,6 +38,10 @@ jobs:
       - name: Install dependencies
         run: npm install --no-audit --no-fund
       - name: Build web app
+        env:
+          VITE_SUPABASE_URL: https://pnizjjgonfgjzsmiifyo.supabase.co
+          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_ExNb0Csv6YM7OJUWg3mO0g_jcmQffgV
+          VITE_API_URL: https://skynetht-wifi-api.onrender.com
         run: npm run build
       - name: Create Android project
         run: npx cap add android
@@ -67,6 +71,10 @@ jobs:
       - name: Install dependencies
         run: npm install --no-audit --no-fund
       - name: Build web app
+        env:
+          VITE_SUPABASE_URL: https://pnizjjgonfgjzsmiifyo.supabase.co
+          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_ExNb0Csv6YM7OJUWg3mO0g_jcmQffgV
+          VITE_API_URL: https://skynetht-wifi-api.onrender.com
         run: npm run build
       - name: Create iOS project
         run: npx cap add ios
