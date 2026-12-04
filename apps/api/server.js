@@ -358,7 +358,7 @@ const server = createServer(async (req, res) => {
     if (req.method === "GET" && url.pathname === "/api/promotion") {
       const { data, error } = await supabase.from("system_settings").select("value").eq("key", "homepage_promotions").maybeSingle(); if (error) throw error;
       const stored = data?.value; let items = Array.isArray(stored) ? stored : Array.isArray(stored?.items) ? stored.items : [];
-      if (!items.length) { const { data: legacyRow, error: legacyError } = await supabase.from("system_settings").select("value").eq("key", "homepage_promotion").maybeSingle(); if (legacyError) throw legacyError; const legacy = legacyRow?.value || {}; if (legacy.id && legacy.imagePath) items = [{ ...legacy }]; }
+      if (!data) { const { data: legacyRow, error: legacyError } = await supabase.from("system_settings").select("value").eq("key", "homepage_promotion").maybeSingle(); if (legacyError) throw legacyError; const legacy = legacyRow?.value || {}; if (legacy.id && legacy.imagePath) items = [{ ...legacy }]; }
       const promotions = [];
       for (const item of items.filter((entry) => entry.active === true && entry.imagePath)) { const { data: signed, error: signedError } = await supabase.storage.from("wifi-promotions").createSignedUrl(item.imagePath, 86400); if (signedError) throw signedError; promotions.push({ id: item.id, title: item.title || "", description: item.description || "", active: true, imageUrl: signed.signedUrl }); }
       send(res, 200, { promotions }, origin); return;
@@ -368,7 +368,7 @@ const server = createServer(async (req, res) => {
       const user = await requireUser(req, res, origin, true); if (!user) return;
       const { data, error } = await supabase.from("system_settings").select("value").eq("key", "homepage_promotions").maybeSingle(); if (error) throw error;
       const stored = data?.value; let items = Array.isArray(stored) ? stored : Array.isArray(stored?.items) ? stored.items : [];
-      if (!items.length) { const { data: legacyRow, error: legacyError } = await supabase.from("system_settings").select("value").eq("key", "homepage_promotion").maybeSingle(); if (legacyError) throw legacyError; const legacy = legacyRow?.value || {}; if (legacy.id && legacy.imagePath) items = [{ ...legacy }]; }
+      if (!data) { const { data: legacyRow, error: legacyError } = await supabase.from("system_settings").select("value").eq("key", "homepage_promotion").maybeSingle(); if (legacyError) throw legacyError; const legacy = legacyRow?.value || {}; if (legacy.id && legacy.imagePath) items = [{ ...legacy }]; }
       const promotions = [];
       for (const item of items) { let imageUrl = null; if (item.imagePath) { const { data: signed, error: signedError } = await supabase.storage.from("wifi-promotions").createSignedUrl(item.imagePath, 86400); if (signedError) throw signedError; imageUrl = signed.signedUrl; } promotions.push({ id: item.id, title: item.title || "", description: item.description || "", active: item.active === true, imageUrl, imagePath: item.imagePath }); }
       send(res, 200, { promotions }, origin); return;
@@ -386,7 +386,7 @@ const server = createServer(async (req, res) => {
       const { error: uploadError } = await supabase.storage.from("wifi-promotions").upload(imagePath, buffer, { contentType: mime, cacheControl: "3600", upsert: false }); if (uploadError) throw uploadError;
       const { data: existingRow, error: existingError } = await supabase.from("system_settings").select("value").eq("key", "homepage_promotions").maybeSingle(); if (existingError) { await supabase.storage.from("wifi-promotions").remove([imagePath]); throw existingError; }
       const stored = existingRow?.value; let items = Array.isArray(stored) ? stored : Array.isArray(stored?.items) ? stored.items : [];
-      if (!items.length) { const { data: legacyRow, error: legacyError } = await supabase.from("system_settings").select("value").eq("key", "homepage_promotion").maybeSingle(); if (legacyError) { await supabase.storage.from("wifi-promotions").remove([imagePath]); throw legacyError; } const legacy = legacyRow?.value || {}; if (legacy.id && legacy.imagePath) items = [{ ...legacy }]; }
+      if (!existingRow) { const { data: legacyRow, error: legacyError } = await supabase.from("system_settings").select("value").eq("key", "homepage_promotion").maybeSingle(); if (legacyError) { await supabase.storage.from("wifi-promotions").remove([imagePath]); throw legacyError; } const legacy = legacyRow?.value || {}; if (legacy.id && legacy.imagePath) items = [{ ...legacy }]; }
       const item = { id: randomBytes(12).toString("hex"), title, description, active: body.active, imagePath, createdAt: new Date().toISOString() }; const nextItems = [...items, item]; const updatedAt = new Date().toISOString();
       const { error: saveError } = await supabase.from("system_settings").upsert({ key: "homepage_promotions", value: nextItems, updated_by: user.id, updated_at: updatedAt }, { onConflict: "key" }); if (saveError) { await supabase.storage.from("wifi-promotions").remove([imagePath]); throw saveError; }
       const { data: signed, error: signedError } = await supabase.storage.from("wifi-promotions").createSignedUrl(imagePath, 86400); if (signedError) throw signedError;
@@ -398,7 +398,7 @@ const server = createServer(async (req, res) => {
       if (typeof body.id !== "string" || !body.id.trim()) { send(res, 400, { error: "INVALID_PROMOTION_ID" }, origin); return; }
       const { data: existingRow, error: existingError } = await supabase.from("system_settings").select("value").eq("key", "homepage_promotions").maybeSingle(); if (existingError) throw existingError;
       const stored = existingRow?.value; let items = Array.isArray(stored) ? stored : Array.isArray(stored?.items) ? stored.items : [];
-      if (!items.length) { const { data: legacyRow, error: legacyError } = await supabase.from("system_settings").select("value").eq("key", "homepage_promotion").maybeSingle(); if (legacyError) throw legacyError; const legacy = legacyRow?.value || {}; if (legacy.id && legacy.imagePath) items = [{ ...legacy }]; }
+      if (!existingRow) { const { data: legacyRow, error: legacyError } = await supabase.from("system_settings").select("value").eq("key", "homepage_promotion").maybeSingle(); if (legacyError) throw legacyError; const legacy = legacyRow?.value || {}; if (legacy.id && legacy.imagePath) items = [{ ...legacy }]; }
       const target = items.find((item) => item.id === body.id); if (!target) { send(res, 404, { error: "PROMOTION_NOT_FOUND" }, origin); return; }
       const nextItems = items.filter((item) => item.id !== body.id); const updatedAt = new Date().toISOString();
       const { error: saveError } = await supabase.from("system_settings").upsert({ key: "homepage_promotions", value: nextItems, updated_by: user.id, updated_at: updatedAt }, { onConflict: "key" }); if (saveError) throw saveError;
