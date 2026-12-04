@@ -776,3 +776,44 @@
 .automatic-payment-notice p{margin:5px 0;color:#49351c}
 .automatic-payment-notice strong{color:#38250f;font-weight:800}
 .automatic-payment-notice .automatic-payment-unavailable{margin-top:9px;padding-top:8px;border-top:1px solid #e8d3ad;color:#7b3f0b;font-weight:800}
+
+/* Native Skynet HT WiFi mobile application */
+.native-app-shell{min-height:100dvh;background:#f3f7fb;padding-bottom:86px}
+.native-app-shell .topbar{position:sticky;top:0;z-index:30;background:#fff;border-bottom:1px solid #e7edf4;padding:12px 18px;box-shadow:0 3px 14px rgba(8,33,58,.05)}
+.native-app-shell .topbar .brand img{width:164px;height:auto}
+.native-app-shell .topbar-right .customer-desktop-nav,.native-app-shell .topbar-right .mode-switch,.native-app-shell .topbar-right .customer-menu-button{display:none!important}
+.native-app-shell .customer-page{padding:0 0 24px}
+.native-app-shell .hero,.native-app-shell .how-section,.native-app-shell .footer{display:none!important}
+.native-app-shell .native-home-panel{padding:22px 18px 12px;background:linear-gradient(160deg,#071a2b 0%,#0b3151 70%,#0c4770 100%);color:#fff;border-radius:0 0 26px 26px}
+.native-home-greeting{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:18px}
+.native-home-greeting span,.native-section-title span{font-size:10px;font-weight:900;letter-spacing:1.4px;color:#54cfe2}
+.native-home-greeting h1{margin:5px 0 4px;font-size:25px;line-height:1.2;color:#fff;font-weight:850}
+.native-home-greeting p{margin:0;color:#b7ccdc;font-size:12px}
+.native-user-avatar{width:44px;height:44px;display:grid;place-items:center;border-radius:15px;background:rgba(255,255,255,.13);color:#65d9e8;border:1px solid rgba(255,255,255,.18)}
+.native-status-card{display:flex;align-items:center;gap:11px;padding:13px;border-radius:15px;background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.12)}
+.native-status-icon{width:42px;height:42px;display:grid;place-items:center;border-radius:13px;background:rgba(54,202,221,.16);color:#5cdeeb}
+.native-status-card>div:nth-child(2){display:grid;gap:4px;flex:1}
+.native-status-card b{font-size:12px;color:#fff}.native-status-card span{font-size:10px;color:#b9ccdc}
+.native-status-pill{font-size:8px!important;font-weight:900;letter-spacing:.7px;padding:5px 7px;border-radius:20px;background:rgba(56,207,162,.15);color:#72e3c0!important}
+.native-quick-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:15px 0 23px}
+.native-quick-grid button{min-height:112px;padding:13px;text-align:left;border:1px solid rgba(255,255,255,.12);border-radius:15px;background:rgba(255,255,255,.09);color:#fff;display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+.native-quick-grid button>span{width:33px;height:33px;display:grid;place-items:center;border-radius:10px;background:rgba(57,202,221,.17);color:#60d9e7}
+.native-quick-grid b{font-size:12px}.native-quick-grid small{font-size:10px;color:#b7ccdc}
+.native-section-title{display:flex;justify-content:space-between;align-items:end;gap:12px}
+.native-section-title h2{margin:5px 0 0;font-size:19px;color:#fff}
+.native-section-title button{display:flex;align-items:center;gap:4px;border:0;background:none;color:#6de0eb;font-size:11px;font-weight:800}
+.native-app-shell .plans-section{padding:24px 16px 18px;margin:0}
+.native-app-shell .plans-section .section-heading{display:block;margin-bottom:16px}
+.native-app-shell .plans-section .section-heading .eyebrow{display:none}
+.native-app-shell .plans-section .section-heading h2{font-size:21px;color:#18334b}
+.native-app-shell .plans-section .section-heading p{font-size:12px}
+.native-app-shell .plan-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.native-app-shell .plan-card{border-radius:16px;padding:15px 12px;box-shadow:0 5px 18px rgba(10,45,75,.06)}
+.native-app-shell .purchase-strip{display:grid;grid-template-columns:auto 1fr;gap:10px;padding:14px;border-radius:16px}
+.native-app-shell .purchase-strip .button{grid-column:1/-1;width:100%}
+.native-app-shell .customer-account-section,.native-app-shell .customer-records-page{padding:22px 16px}
+.native-bottom-nav{position:fixed;z-index:50;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(4,1fr);padding:9px 8px calc(9px + env(safe-area-inset-bottom));background:rgba(255,255,255,.97);border-top:1px solid #e4ebf2;box-shadow:0 -5px 20px rgba(10,35,60,.08);backdrop-filter:blur(14px)}
+.native-bottom-nav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:0;background:transparent;color:#8192a3;font-size:9px;font-weight:800}
+.native-bottom-nav button.active{color:#087fc4}.native-bottom-nav button.active svg{stroke-width:2.7}
+.native-app-shell .modal-backdrop{align-items:center;padding:18px}.native-app-shell .modal-card{width:min(440px,100%);border-radius:22px}
+@media(min-width:761px){.native-app-shell{max-width:480px;margin:0 auto;min-height:100dvh;box-shadow:0 0 50px rgba(0,0,0,.08)}.native-app-shell .native-bottom-nav{left:50%;right:auto;transform:translateX(-50%);width:min(480px,100%)}}

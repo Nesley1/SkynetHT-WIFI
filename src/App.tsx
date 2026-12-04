@@ -127,6 +127,7 @@ export default function App() {
   const [fullName, setFullName] = useState("");
   const [phone, setPhone] = useState("");
   const [authBusy, setAuthBusy] = useState(false);
+  const [authRecoveryBusy, setAuthRecoveryBusy] = useState(false);
   const [signupConfirmationEmail, setSignupConfirmationEmail] = useState("");
   const [resendBusy, setResendBusy] = useState(false);
   const [paymentOpen, setPaymentOpen] = useState(false);
@@ -205,7 +206,7 @@ export default function App() {
     };
     window.addEventListener("popstate", handleCustomerPopState);
     supabase.auth.getSession().then(({ data }) => {
-      if (alive) setSession(data.session);
+      if (alive) { setSession(data.session); if (Capacitor.isNativePlatform() && !data.session) { setAuthIntent("customer"); setAuthMode("login"); setAuthOpen(true); } }
     });
     const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
       setSession(nextSession);
@@ -521,13 +522,25 @@ export default function App() {
         }
       } else {
         const { error: signError } = await supabase.auth.signInWithPassword({ email: authEmail.trim(), password: authPassword });
-        if (signError) throw signError;
+        if (signError) { if (signError.message.toLowerCase().includes("invalid login credentials")) throw new Error("Adresse e-mail ou mot de passe incorrect. Vérifiez vos identifiants ou utilisez « Mot de passe oublié »."); throw signError; }
         setAuthOpen(false);
         if (authIntent === "admin") setMode("admin");
         notify("Connexion réussie.");
       }
     } catch (e) { fail((e as Error).message); }
     finally { setAuthBusy(false); }
+  };
+
+  const recoverCustomerPassword = async () => {
+    const email = authEmail.trim();
+    if (!email) { fail("Saisissez votre adresse e-mail avant de demander un lien de réinitialisation."); return; }
+    setAuthRecoveryBusy(true); fail("");
+    try {
+      const { error: recoveryError } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: AUTH_REDIRECT_URL });
+      if (recoveryError) throw recoveryError;
+      notify("Si cette adresse correspond à un compte, un lien de réinitialisation vient d’être envoyé.");
+    } catch (e) { fail((e as Error).message); }
+    finally { setAuthRecoveryBusy(false); }
   };
 
   const resendSignupConfirmation = async () => {
@@ -690,7 +703,7 @@ export default function App() {
   };
 
   if (mode === "admin" && profile?.role !== "admin") {
-    return <div className="app-shell"><header className="topbar"><Brand /><button className="mode-switch" onClick={() => setMode("customer")}><Globe2 size={16} /> Portail client</button></header><main className="auth-required"><div className="panel auth-required-card"><div className="setting-icon"><LockKeyhole /></div><h2>Accès administrateur requis</h2><p>Connectez-vous avec un compte autorisé comme administrateur pour ouvrir la gestion Skynet Wi-Fi.</p><button className="button button-primary" onClick={() => openAuth("admin")}>Connexion administrateur</button></div></main>{authOpen && <AuthModal {...{authMode,setAuthMode,authEmail,setAuthEmail,authPassword,setAuthPassword,fullName,setFullName,phone,setPhone,authBusy,error,onSubmit:handleAuth,onClose:()=>setAuthOpen(false)}} />}{notice && <Toast message={notice} onClose={()=>setNotice("")}/>}</div>;
+    return <div className="app-shell"><header className="topbar"><Brand /><button className="mode-switch" onClick={() => setMode("customer")}><Globe2 size={16} /> Portail client</button></header><main className="auth-required"><div className="panel auth-required-card"><div className="setting-icon"><LockKeyhole /></div><h2>Accès administrateur requis</h2><p>Connectez-vous avec un compte autorisé comme administrateur pour ouvrir la gestion Skynet Wi-Fi.</p><button className="button button-primary" onClick={() => openAuth("admin")}>Connexion administrateur</button></div></main>{authOpen && <AuthModal {...{authMode,setAuthMode,authEmail,setAuthEmail,authPassword,setAuthPassword,fullName,setFullName,phone,setPhone,authBusy,error,onSubmit:handleAuth,onRecover:recoverCustomerPassword,recoveryBusy:authRecoveryBusy,onClose:()=>setAuthOpen(false)}} />}{notice && <Toast message={notice} onClose={()=>setNotice("")}/>}</div>;
   }
 
 
@@ -713,7 +726,7 @@ export default function App() {
           fullName={fullName} setFullName={setFullName}
           phone={phone} setPhone={setPhone}
           authBusy={authBusy} error={error}
-          onSubmit={handleAuth} onClose={() => {}}
+          onSubmit={handleAuth} onRecover={recoverCustomerPassword} recoveryBusy={authRecoveryBusy} onClose={() => {}}
         />}
         {signupConfirmationEmail && <Modal title="Vérifiez votre boîte e-mail" onClose={() => setSignupConfirmationEmail("")}>
           <div className="email-confirm-card">
@@ -730,7 +743,7 @@ export default function App() {
   }
 
   return (
-    <div className="app-shell">
+    <div className={`app-shell ${Capacitor.isNativePlatform() && mode === "customer" ? "native-app-shell" : ""}`}>
       <header className="topbar">
         <Brand />
         <div className="topbar-right">
@@ -753,6 +766,17 @@ export default function App() {
       {mode === "customer" ? (
         <main className="customer-page">
           {promotionVisible && promotion.active && promotion.imageUrl && <div className="promotion-modal-backdrop" role="presentation"><section className="promotion-modal" role="dialog" aria-modal="true" aria-label={promotion.title || "Promotion Skynet Wi-Fi"}><button className="promotion-modal-close" type="button" aria-label="Fermer la promotion" onClick={closePromotion}><X size={21}/></button><img src={promotion.imageUrl} alt={promotion.title || "Affiche promotionnelle Skynet Wi-Fi"}/><div className="promotion-modal-copy">{promotion.title && <h2 id="promotion-modal-title">{promotion.title}</h2>}{promotion.description && <p>{promotion.description}</p>}</div></section></div>}
+          {Capacitor.isNativePlatform() && session && customerView === "home" && <section className="native-home-panel">
+            <div className="native-home-greeting"><div><span>ESPACE CLIENT</span><h1>Bonjour{profile?.full_name ? ", " + profile.full_name.split(" ")[0] : ""} 👋</h1><p>Votre connexion Skynet, en quelques gestes.</p></div><div className="native-user-avatar"><UserRound size={22}/></div></div>
+            <div className="native-status-card"><div className="native-status-icon"><Wifi size={23}/></div><div><b>Votre espace Wi-Fi</b><span>Gérez vos forfaits et vos tickets ici.</span></div><span className="native-status-pill">ESPACE CLIENT</span></div>
+            <div className="native-quick-grid">
+              <button onClick={()=>document.getElementById("forfaits")?.scrollIntoView({behavior:"smooth"})}><span><Zap size={20}/></span><b>Acheter un forfait</b><small>Voir les offres</small></button>
+              <button onClick={()=>setCustomerView("tickets")}><span><Ticket size={20}/></span><b>Mes tickets</b><small>Codes Wi-Fi</small></button>
+              <button onClick={()=>setCustomerView("requests")}><span><CreditCard size={20}/></span><b>Mes demandes</b><small>Suivi paiement</small></button>
+              <button onClick={()=>setCustomerView("account")}><span><UserRound size={20}/></span><b>Mon profil</b><small>Compte & sécurité</small></button>
+            </div>
+            <div className="native-section-title"><div><span>POUR VOUS</span><h2>Nos forfaits Wi-Fi</h2></div><button onClick={()=>document.getElementById("forfaits")?.scrollIntoView({behavior:"smooth"})}>Tout voir <ArrowRight size={14}/></button></div>
+          </section>}
           <section className={`hero ${customerView !== "home" ? "hidden-customer-view" : ""}`}>
             <div className="hero-copy">
               <div className="eyebrow"><span className="eyebrow-line" /> INTERNET HAUT DÉBIT À GONAÏVES</div>
@@ -815,6 +839,12 @@ export default function App() {
           <section className={`how-section ${customerView !== "home" ? "hidden-customer-view" : ""}`}><div className="section-heading centered"><div className="eyebrow">C’EST SIMPLE</div><h2>Connectez-vous en 3 étapes</h2></div><div className="steps-grid"><div className="step"><span>01</span><div className="step-icon"><Signal/></div><b>Choisissez un forfait</b><p>Sélectionnez une durée et créez votre demande de paiement.</p></div><div className="step"><span>02</span><div className="step-icon"><CreditCard/></div><b>Faites le paiement</b><p>Effectuez le paiement selon le moyen choisi et conservez la référence.</p></div><div className="step"><span>03</span><div className="step-icon"><Ticket/></div><b>Recevez votre ticket</b><p>Après vérification par Skynet, votre code de connexion sera créé.</p></div></div></section>
           <footer className={`footer ${customerView !== "home" ? "hidden-customer-view" : ""}`}><Brand/><span>© {new Date().getFullYear()} Skynet Wi-Fi. Tous droits réservés.</span><span>Support : contactez l’administrateur du réseau.</span></footer>
         </main>
+        {Capacitor.isNativePlatform() && mode === "customer" && session && <nav className="native-bottom-nav" aria-label="Navigation application">
+          <button className={customerView === "home" ? "active" : ""} onClick={()=>setCustomerView("home")}><Wifi size={20}/><span>Accueil</span></button>
+          <button onClick={()=>{setCustomerView("home");setTimeout(()=>document.getElementById("forfaits")?.scrollIntoView({behavior:"smooth"}),50);}}><Zap size={20}/><span>Forfaits</span></button>
+          <button className={customerView === "tickets" ? "active" : ""} onClick={()=>setCustomerView("tickets")}><Ticket size={20}/><span>Tickets</span></button>
+          <button className={customerView === "account" ? "active" : ""} onClick={()=>setCustomerView("account")}><UserRound size={20}/><span>Compte</span></button>
+        </nav>}
       ) : (
         <div className="admin-layout">
           <aside className={`sidebar ${menuOpen?"sidebar-open":""}`}>
@@ -952,13 +982,14 @@ function AuthModal(props:{
   authMode:"login"|"signup";setAuthMode:(v:"login"|"signup")=>void;authEmail:string;setAuthEmail:(v:string)=>void;
   authPassword:string;setAuthPassword:(v:string)=>void;fullName:string;setFullName:(v:string)=>void;
   phone:string;setPhone:(v:string)=>void;authBusy:boolean;error:string;
-  onSubmit:(e:React.FormEvent)=>void;onClose:()=>void;
+  onSubmit:(e:React.FormEvent)=>void;onRecover:()=>void;recoveryBusy:boolean;onClose:()=>void;
 }) {
   return <Modal title={props.authMode==="login"?"Connexion":"Créer un compte"} onClose={props.onClose}><form onSubmit={props.onSubmit}>
     {props.authMode==="signup"&&<><label className="field-label">Nom complet</label><input className="field-input" value={props.fullName} onChange={e=>props.setFullName(e.target.value)} required/><label className="field-label">Téléphone</label><input className="field-input" value={props.phone} onChange={e=>props.setPhone(e.target.value)} inputMode="tel" required/></>}
     <label className="field-label">Adresse e-mail</label><input className="field-input" type="email" value={props.authEmail} onChange={e=>props.setAuthEmail(e.target.value)} required/>
     <label className="field-label">Mot de passe</label><input className="field-input" type="password" minLength={8} value={props.authPassword} onChange={e=>props.setAuthPassword(e.target.value)} required/>
     {props.error&&<p className="field-error">{props.error}</p>}
+    {props.authMode==="login"&&<p className="field-help"><button type="button" className="inline-link" disabled={props.recoveryBusy} onClick={props.onRecover}>{props.recoveryBusy?"Envoi…":"Mot de passe oublié ?"}</button></p>}
     <button className="button button-primary full-button" disabled={props.authBusy}>{props.authBusy?"Veuillez patienter…":props.authMode==="login"?"Se connecter":"Créer mon compte"}</button>
     <p className="field-help">{props.authMode==="login"?"Vous n’avez pas de compte ?":"Vous avez déjà un compte ?"} <button type="button" className="inline-link" onClick={()=>props.setAuthMode(props.authMode==="login"?"signup":"login")}>{props.authMode==="login"?"Créer un compte":"Se connecter"}</button></p>
   </form></Modal>;

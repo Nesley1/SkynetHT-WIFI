@@ -78,8 +78,7 @@ jobs:
         run: npm install --no-audit --no-fund
       - name: Generate app icons and splash screens
         run: |
-          python -m pip install --quiet cairosvg pillow
-          python scripts/generate-mobile-assets.py
+          node scripts/generate-mobile-assets.mjs
           npx capacitor-assets generate
       - name: Build web app
         env:
