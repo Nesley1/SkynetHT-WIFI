@@ -10,7 +10,7 @@ import { supabase, isSupabaseConfigured } from "./lib/supabase";
 import {
   ArrowLeft, ArrowRight, CalendarClock, Check, CheckCircle2, Clock3, Code, Copy,
   CreditCard, Download, Gauge, Globe2, LayoutDashboard, LockKeyhole,
-  LogOut, Menu, Plus, Radio, RefreshCw, Search, Settings, ShieldCheck,
+  LogOut, Menu, Plus, Radio, RefreshCw, Search, Settings, ShieldCheck, Sun, Moon,
   Signal, Ticket, Users, UserRound, ClipboardList, FileText, KeyRound, Wallet, Wifi, X, Zap, Ban, Printer, ImagePlus,
 } from "lucide-react";
 
@@ -824,6 +824,7 @@ export default function App() {
             {session && <button className={customerView === "tickets" ? "active" : ""} onClick={() => goCustomerView("tickets")}>{t("tickets")}</button>}
             {session && <button className={customerView === "requests" ? "active" : ""} onClick={() => goCustomerView("requests")}>{t("requests")}</button>}
           </nav>}
+          {mode === "customer" && Capacitor.isNativePlatform() && <button className="mobile-theme-toggle" type="button" aria-label="Changer le thème" title="Changer le thème" onClick={() => window.dispatchEvent(new CustomEvent("skynet-toggle-theme"))}><Sun size={18}/><Moon size={18}/></button>}
           {mode === "customer" && canOpenAdminDashboard && <button className="mode-switch" onClick={openAdminDashboard}><LayoutDashboard size={16} /> Dashboard</button>}
           {mode === "customer" && <button className="customer-profile-button" aria-label="Mon compte" title="Mon compte" onClick={() => session ? goCustomerView("account") : openAuth("customer")}><UserRound size={19}/></button>}
           {mode === "customer" && session && <button className="customer-menu-button" aria-label="Ouvrir le menu" aria-expanded={customerMenuOpen} onClick={() => setCustomerMenuOpen(v => !v)}><Menu size={22}/></button>}
@@ -893,6 +894,7 @@ export default function App() {
             {customerDiscount.percent>0 && <div className="panel customer-info-panel"><b>Votre rabais : {customerDiscount.percent}%</b><p>Cette réduction sera automatiquement appliquée lors de votre paiement.</p></div>}
             <form className="panel customer-settings-form" onSubmit={saveCustomerProfile}><h3>{t("myInfo")}</h3><div><label>{t("fullName")}</label><input value={profileNameDraft} onChange={e=>setProfileNameDraft(e.target.value)} required minLength={2}/></div><div><label>{t("email")}</label><input value={profile?.email||""} readOnly/></div><div><label>{t("phone")}</label><input type="tel" inputMode="tel" value={profilePhoneDraft} onChange={e=>setProfilePhoneDraft(e.target.value)} required minLength={7}/></div><button className="button button-primary" disabled={busy}>{t("saveInfo")}</button></form>
             <form className="panel customer-settings-form" onSubmit={changeCustomerPassword}><h3><KeyRound size={18}/> {t("changePassword")}</h3><div><label>{t("currentPassword")}</label><input type="password" autoComplete="current-password" value={currentPassword} onChange={e=>setCurrentPassword(e.target.value)} required/></div><div><label>{t("newPassword")}</label><input type="password" autoComplete="new-password" minLength={8} value={newPassword} onChange={e=>setNewPassword(e.target.value)} required/><small>{t("eightCharacters")}</small></div><div><label>{t("confirmPassword")}</label><input type="password" autoComplete="new-password" minLength={8} value={confirmNewPassword} onChange={e=>setConfirmNewPassword(e.target.value)} required/></div><button className="button button-primary" disabled={busy}>{t("updatePassword")}</button></form>
+            <div id="mobile-settings-slot" />
             <div className="customer-account-actions"><button className="button button-outline" onClick={handleSignOut}><LogOut size={16}/> {t("signOut")}</button></div>
           </section>}
           {session && customerView === "tickets" && <section className="customer-records-page"><div className="customer-view-heading"><button className="customer-back-button" onClick={returnCustomerPage}><ArrowLeft size={16}/> Retour</button><div className="eyebrow">{t("clientPill")}</div><h2>{t("myTickets")}</h2><p>{t("ticketIntro")}</p><button className="button button-outline" onClick={loadMyRecords}><RefreshCw size={14}/> Actualiser</button></div><div className="panel table-panel"><div className="panel-heading"><div><h3>{t("wifiTickets")}</h3><p>{t("connectionCodes")}</p></div></div>{myTickets.length===0?<div className="empty-table"><Ticket/><span>{t("noTickets")}</span></div>:<div className="my-record-list">{myTickets.map(t=><div className="my-record-row ticket-record" key={t.id}><div><b>{t.router_username||"Code en préparation"}</b><small>{t.wifi_plans?.name||"Forfait Wi-Fi"} · {date(t.issued_at)}</small></div><Status value={t.status} language={mobileLanguage}/></div>)}</div>}<p className="field-help">{t("routerNotReady")}</p></div></section>}
