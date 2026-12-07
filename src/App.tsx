@@ -858,6 +858,7 @@ export default function App() {
               {!myPayments.length && !myTickets.length && <p className="native-record-empty">{t("noActivity")}</p>}
               {profile?.customer_reference && <p className="native-customer-reference">{t("accountReference")} : <b>{profile.customer_reference}</b></p>}
             </section>
+            {customerNotices.length > 0 && <section className="native-notifications"><div className="native-notifications-heading"><b>{t("notifications")}</b><span>{customerNotices.length}</span></div>{customerNotices.slice(0,3).map((notice)=><article key={notice.id}><b>{notice.reason}</b><small>{date(notice.created_at)}</small></article>)}</section>}
             <div className="native-section-title"><div><span>{t("forYou")}</span><h2>{t("wifiPlans")}</h2></div><button onClick={()=>document.getElementById("forfaits")?.scrollIntoView({behavior:"smooth"})}>{t("seeAll")} <ArrowRight size={14}/></button></div>
           </section>}
           <section className={`hero ${customerView !== "home" ? "hidden-customer-view" : ""}`}>
