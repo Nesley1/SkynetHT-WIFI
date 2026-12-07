@@ -1,5 +1,6 @@
 import { Capacitor } from "@capacitor/core";
 import { LocalNotifications } from "@capacitor/local-notifications";
+import { Preferences } from "@capacitor/preferences";
 import { Directory, Filesystem } from "@capacitor/filesystem";
 import { Share } from "@capacitor/share";
 import { jsPDF } from "jspdf";
@@ -37,8 +38,10 @@ const hashId = (value: string) => {
 export async function scheduleTicketExpiryReminders(
   tickets: ExpiringTicket[],
   language: MobileLanguage,
+  userId: string,
 ): Promise<{ scheduled: number; permission: boolean }> {
   if (!Capacitor.isNativePlatform()) return { scheduled: 0, permission: false };
+  const reminderSetting = await Preferences.get({ key: `skynet.mobile.${userId}.expiryReminders` });
   const permission = await LocalNotifications.checkPermissions();
   const granted = permission.display === "granted"
     ? permission
@@ -50,6 +53,7 @@ export async function scheduleTicketExpiryReminders(
   if (managed.length) await LocalNotifications.cancel({ notifications: managed.map(({ id }) => ({ id })) });
 
   const now = Date.now();
+  if (reminderSetting.value === "false") return { scheduled: 0, permission: true };
   const notifications: Array<{
     id: number;
     title: string;
