@@ -777,7 +777,7 @@ export default function App() {
           </div>
         </main>
         {isSupabaseConfigured && <AuthModal
-          authMode={authMode} setAuthMode={setAuthMode}
+          language={mobileLanguage} authMode={authMode} setAuthMode={setAuthMode}
           authEmail={authEmail} setAuthEmail={setAuthEmail}
           authPassword={authPassword} setAuthPassword={setAuthPassword}
           fullName={fullName} setFullName={setFullName}
@@ -1026,7 +1026,7 @@ export default function App() {
         </div>
       )}
 
-      {authOpen&&<AuthModal authMode={authMode} setAuthMode={setAuthMode} authEmail={authEmail} setAuthEmail={setAuthEmail} authPassword={authPassword} setAuthPassword={setAuthPassword} fullName={fullName} setFullName={setFullName} phone={phone} setPhone={setPhone} authBusy={authBusy} error={error} onSubmit={handleAuth} onRecover={recoverCustomerPassword} recoveryBusy={authRecoveryBusy} onClose={()=>setAuthOpen(false)}/>}{signupConfirmationEmail&&<Modal title="Vérifiez votre boîte e-mail" onClose={()=>setSignupConfirmationEmail("")}><div className="email-confirm-card"><div className="email-confirm-icon"><CheckCircle2 size={30}/></div><h3>Encore une petite étape !</h3><p>Votre compte Skynet Wi-Fi a été créé. Nous venons de vous envoyer un e-mail de confirmation à :</p><strong className="email-confirm-address">{signupConfirmationEmail}</strong><p>Ouvrez cet e-mail et cliquez sur le bouton <b>Confirmer mon adresse e-mail</b> pour activer votre compte. Pensez aussi à vérifier vos courriers indésirables (Spam).</p><button className="button button-primary full-button" disabled={resendBusy} onClick={resendSignupConfirmation}>{resendBusy?"Envoi en cours…":"Renvoyer l’e-mail de confirmation"}</button><p className="field-help">Vous pourrez vous connecter après avoir confirmé votre adresse.</p></div></Modal>}
+      {authOpen&&<AuthModal language={mobileLanguage} authMode={authMode} setAuthMode={setAuthMode} authEmail={authEmail} setAuthEmail={setAuthEmail} authPassword={authPassword} setAuthPassword={setAuthPassword} fullName={fullName} setFullName={setFullName} phone={phone} setPhone={setPhone} authBusy={authBusy} error={error} onSubmit={handleAuth} onRecover={recoverCustomerPassword} recoveryBusy={authRecoveryBusy} onClose={()=>setAuthOpen(false)}/>}{signupConfirmationEmail&&<Modal title="Vérifiez votre boîte e-mail" onClose={()=>setSignupConfirmationEmail("")}><div className="email-confirm-card"><div className="email-confirm-icon"><CheckCircle2 size={30}/></div><h3>Encore une petite étape !</h3><p>Votre compte Skynet Wi-Fi a été créé. Nous venons de vous envoyer un e-mail de confirmation à :</p><strong className="email-confirm-address">{signupConfirmationEmail}</strong><p>Ouvrez cet e-mail et cliquez sur le bouton <b>Confirmer mon adresse e-mail</b> pour activer votre compte. Pensez aussi à vérifier vos courriers indésirables (Spam).</p><button className="button button-primary full-button" disabled={resendBusy} onClick={resendSignupConfirmation}>{resendBusy?"Envoi en cours…":"Renvoyer l’e-mail de confirmation"}</button><p className="field-help">Vous pourrez vous connecter après avoir confirmé votre adresse.</p></div></Modal>}
       {paymentOpen&&chosenPlan&&<Modal title={t("paymentRequest")} className="payment-modal" onClose={()=>setPaymentOpen(false)}><form onSubmit={submitPayment}>
         <p className="modal-lead">{chosenPlan.name} · {formatDuration(chosenPlan.duration_seconds)} · <b>{money(Number(chosenPlan.price)*(1-customerDiscount.percent/100),chosenPlan.currency)}</b>{customerDiscount.percent>0&&<small> ({t("discountIncluded")} {customerDiscount.percent}% )</small>}</p>
         <label className="field-label">{t("phoneNumber")}</label><input className="field-input" value={phone} onChange={e=>setPhone(e.target.value)} placeholder="4077 0000" inputMode="tel" required/>
@@ -1062,19 +1062,20 @@ function Modal({title,onClose,children,className=""}:{title:string;onClose:()=>v
   return <div className={"modal-backdrop "+className} onMouseDown={e=>{if(e.target===e.currentTarget)onClose();}}><div className="modal-card"><div className="modal-header"><h2>{title}</h2><button className="icon-button" onClick={onClose}><X size={19}/></button></div>{children}</div></div>;
 }
 function AuthModal(props:{
-  authMode:"login"|"signup";setAuthMode:(v:"login"|"signup")=>void;authEmail:string;setAuthEmail:(v:string)=>void;
+  language: MobileLanguage; authMode:"login"|"signup";setAuthMode:(v:"login"|"signup")=>void;authEmail:string;setAuthEmail:(v:string)=>void;
   authPassword:string;setAuthPassword:(v:string)=>void;fullName:string;setFullName:(v:string)=>void;
   phone:string;setPhone:(v:string)=>void;authBusy:boolean;error:string;
   onSubmit:(e:React.FormEvent)=>void;onRecover:()=>void;recoveryBusy:boolean;onClose:()=>void;
 }) {
-  return <Modal title={props.authMode==="login"?"Connexion":"Créer un compte"} onClose={props.onClose}><form onSubmit={props.onSubmit}>
-    {props.authMode==="signup"&&<><label className="field-label">Nom complet</label><input className="field-input" value={props.fullName} onChange={e=>props.setFullName(e.target.value)} required/><label className="field-label">Téléphone</label><input className="field-input" value={props.phone} onChange={e=>props.setPhone(e.target.value)} inputMode="tel" required/></>}
-    <label className="field-label">Adresse e-mail</label><input className="field-input" type="email" value={props.authEmail} onChange={e=>props.setAuthEmail(e.target.value)} required/>
-    <label className="field-label">Mot de passe</label><input className="field-input" type="password" minLength={8} value={props.authPassword} onChange={e=>props.setAuthPassword(e.target.value)} required/>
+  const t = (key: string) => translate(props.language, key);
+  return <Modal title={props.authMode==="login"?t("signIn"):t("createAccount")} onClose={props.onClose}><form onSubmit={props.onSubmit}>
+    {props.authMode==="signup"&&<><label className="field-label">{t("fullName")}</label><input className="field-input" value={props.fullName} onChange={e=>props.setFullName(e.target.value)} required/><label className="field-label">{t("phone")}</label><input className="field-input" value={props.phone} onChange={e=>props.setPhone(e.target.value)} inputMode="tel" required/></>}
+    <label className="field-label">{t("emailAddress")}</label><input className="field-input" type="email" value={props.authEmail} onChange={e=>props.setAuthEmail(e.target.value)} required/>
+    <label className="field-label">{t("password")}</label><input className="field-input" type="password" minLength={8} value={props.authPassword} onChange={e=>props.setAuthPassword(e.target.value)} required/>
     {props.error&&<p className="field-error">{props.error}</p>}
-    {props.authMode==="login"&&<p className="field-help"><button type="button" className="inline-link" disabled={props.recoveryBusy} onClick={props.onRecover}>{props.recoveryBusy?"Envoi…":"Mot de passe oublié ?"}</button></p>}
-    <button className="button button-primary full-button" disabled={props.authBusy}>{props.authBusy?"Veuillez patienter…":props.authMode==="login"?"Se connecter":"Créer mon compte"}</button>
-    <p className="field-help">{props.authMode==="login"?"Vous n’avez pas de compte ?":"Vous avez déjà un compte ?"} <button type="button" className="inline-link" onClick={()=>props.setAuthMode(props.authMode==="login"?"signup":"login")}>{props.authMode==="login"?"Créer un compte":"Se connecter"}</button></p>
+    {props.authMode==="login"&&<p className="field-help"><button type="button" className="inline-link" disabled={props.recoveryBusy} onClick={props.onRecover}>{props.recoveryBusy?t("sending"):t("forgotPassword")}</button></p>}
+    <button className="button button-primary full-button" disabled={props.authBusy}>{props.authBusy?t("pleaseWait"):props.authMode==="login"?t("signInButton"):t("createMyAccount")}</button>
+    <p className="field-help">{props.authMode==="login"?t("noAccount"):t("alreadyAccount")} <button type="button" className="inline-link" onClick={()=>props.setAuthMode(props.authMode==="login"?"signup":"login")}>{props.authMode==="login"?t("createAccount"):t("signIn")}</button></p>
   </form></Modal>;
 }
 function PlanEditor({plan,busy,onSave}:{plan:Plan;busy:boolean;onSave:(p:Plan,v:string)=>void;onRefresh:()=>void}) {
