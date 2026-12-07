@@ -903,3 +903,6 @@ html[data-theme="dark"] .native-record-counts span,html[data-theme="dark"] .nati
 html[data-theme="dark"] .native-latest-record>div>b{color:#e5edf5}
 html[data-theme="dark"] .customer-settings-form input[readonly]{background:#203346;color:#a8b8c7}
 @media(max-width:420px){.mobile-pin-fields{grid-template-columns:1fr}.mobile-pin-fields button{grid-column:auto}.mobile-preference-row{align-items:flex-start;flex-direction:column}.mobile-preference-row select,.mobile-preference-row .button{width:100%}.receipt-action{font-size:8px;padding:6px}}
+
+.mobile-pin-remove{margin-top:10px;padding-top:10px;border-top:1px solid #edf1f5}.mobile-pin-remove button{grid-column:1/-1}
+html[data-theme="dark"] .mobile-pin-remove{border-color:#294155}
