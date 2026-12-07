@@ -165,6 +165,8 @@ export default function MobileSettings({ userId, language, onLanguageChange, onN
       setPinCurrent("");
       setLocked(false);
       onNotice(t("settingsSaved"));
+    } catch {
+      setMessage("Pa t kapab dezaktive PIN lan. Eseye ankò.");
     } finally { setBusy(false); }
   };
 
@@ -181,6 +183,8 @@ export default function MobileSettings({ userId, language, onLanguageChange, onN
       if (!storedHash || candidate !== storedHash) { setMessage(t("wrongPin")); return; }
       setLocked(false);
       setPinEntry("");
+    } catch {
+      setMessage("Pa t kapab verifye PIN lan. Eseye ankò.");
     } finally { setBusy(false); }
   };
 
