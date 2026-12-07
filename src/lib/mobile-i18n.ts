@@ -56,6 +56,7 @@ const messages: Record<MobileLanguage, Record<string, string>> = {
     signInButton: "Se connecter", signUpButton: "Créer un compte / Connexion",
     currentPin: "PIN actuel", removePin: "Désactiver le PIN",
     statusPending: "En attente", statusConfirmed: "Confirmé", statusRejected: "Refusé", statusRefunded: "Remboursé", statusCreated: "Créé", statusActive: "Actif", statusExpired: "Expiré", statusBlocked: "Bloqué", statusRevoked: "Révoqué",
+    importantInformation: "Information importante", customerReference: "VOTRE RÉFÉRENCE CLIENT", referenceGenerating: "En cours de génération", referenceHelp: "Cette référence est personnelle. Conservez-la pour identifier votre compte auprès de Skynet Wi-Fi.", discountLabel: "Votre rabais", discountApplied: "Cette réduction sera automatiquement appliquée lors de votre paiement.", routerNotReady: "Les tickets seront utilisables dès que le routeur MikroTik sera installé et connecté.", loadingPlans: "Chargement des forfaits…",
   },
   ht: {
     home: "Akèy", plans: "Pakè", tickets: "Tikè", account: "Kont", requests: "Demann mwen yo",
@@ -112,6 +113,7 @@ const messages: Record<MobileLanguage, Record<string, string>> = {
     signInButton: "Konekte", signUpButton: "Kreye kont / Konekte",
     currentPin: "PIN aktyèl", removePin: "Dezaktive PIN lan",
     statusPending: "Ap tann", statusConfirmed: "Konfime", statusRejected: "Refize", statusRefunded: "Ranbouse", statusCreated: "Kreye", statusActive: "Aktif", statusExpired: "Ekspire", statusBlocked: "Bloke", statusRevoked: "Anile",
+    importantInformation: "Enfòmasyon enpòtan", customerReference: "REFERANS KLIYAN OU", referenceGenerating: "Ap prepare", referenceHelp: "Referans sa a se pou ou sèlman. Konsève li pou idantifye kont ou ak Skynet Wi-Fi.", discountLabel: "Rabè ou", discountApplied: "N ap aplike rabè sa a otomatikman lè w ap peye.", routerNotReady: "Ou ka itilize tikè yo lè routeur MikroTik la fin enstale epi konekte.", loadingPlans: "Ap chaje pakè yo…",
   },
   en: {
     home: "Home", plans: "Plans", tickets: "Tickets", account: "Account", requests: "My requests",
@@ -168,6 +170,7 @@ const messages: Record<MobileLanguage, Record<string, string>> = {
     signInButton: "Sign in", signUpButton: "Create account / Sign in",
     currentPin: "Current PIN", removePin: "Disable PIN",
     statusPending: "Pending", statusConfirmed: "Confirmed", statusRejected: "Rejected", statusRefunded: "Refunded", statusCreated: "Created", statusActive: "Active", statusExpired: "Expired", statusBlocked: "Blocked", statusRevoked: "Revoked",
+    importantInformation: "Important information", customerReference: "YOUR CUSTOMER REFERENCE", referenceGenerating: "Being generated", referenceHelp: "This reference is personal. Keep it to identify your account with Skynet Wi-Fi.", discountLabel: "Your discount", discountApplied: "This discount will be applied automatically when you pay.", routerNotReady: "Tickets can be used once the MikroTik router is installed and connected.", loadingPlans: "Loading plans…",
   },
 };
 
