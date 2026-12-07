@@ -36,6 +36,7 @@ export default function MobileSettings({ userId, language, onLanguageChange, onN
   const [locked, setLocked] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [settingsSlot, setSettingsSlot] = useState<HTMLElement | null>(null);
   const native = Capacitor.isNativePlatform();
   const prefix = `skynet.mobile.${userId}.`;
   const t = (key: string) => translate(language, key);
@@ -207,7 +208,9 @@ export default function MobileSettings({ userId, language, onLanguageChange, onN
 
   if (!native) return null;
 
-  const settingsSlot = typeof document !== "undefined" ? document.getElementById("mobile-settings-slot") : null;
+  useEffect(() => {
+    setSettingsSlot(showSettings ? document.getElementById("mobile-settings-slot") : null);
+  }, [showSettings]);
 
   return <>
     {showSettings && settingsSlot && createPortal(<section className="panel mobile-preferences">
