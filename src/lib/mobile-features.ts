@@ -47,12 +47,6 @@ export async function scheduleTicketExpiryReminders(
   if (managed.length) await LocalNotifications.cancel({ notifications: managed.map(({ id }) => ({ id })) });
   if (reminderSetting.value === "false") return { scheduled: 0, permission: true };
 
-  const permission = await LocalNotifications.checkPermissions();
-  const granted = permission.display === "granted"
-    ? permission
-    : await LocalNotifications.requestPermissions();
-  if (granted.display !== "granted") return { scheduled: 0, permission: false };
-
   const now = Date.now();
   const notifications: Array<{
     id: number;
@@ -82,7 +76,14 @@ export async function scheduleTicketExpiryReminders(
       schedule: { at: hourAt }, extra: { ticketId: ticket.id, kind: "1h" },
     });
   }
-  if (notifications.length) await LocalNotifications.schedule({ notifications });
+  if (!notifications.length) return { scheduled: 0, permission: true };
+
+  const permission = await LocalNotifications.checkPermissions();
+  const granted = permission.display === "granted"
+    ? permission
+    : await LocalNotifications.requestPermissions();
+  if (granted.display !== "granted") return { scheduled: 0, permission: false };
+  await LocalNotifications.schedule({ notifications });
   return { scheduled: notifications.length, permission: true };
 }
 
