@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Capacitor, type PluginListenerHandle } from "@capacitor/core";
 import { App as CapacitorApp } from "@capacitor/app";
+import MobileSettings from "./components/MobileSettings";
+import { translate, type MobileLanguage } from "./lib/mobile-i18n";
+import { createPaymentReceipt, scheduleTicketExpiryReminders } from "./lib/mobile-features";
 
 import type { Session } from "@supabase/supabase-js";
 import { supabase, isSupabaseConfigured } from "./lib/supabase";
@@ -114,6 +117,8 @@ function Brand() {
 export default function App() {
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
+  const [mobileLanguage, setMobileLanguage] = useState<MobileLanguage>("fr");
+  const t = (key: string) => translate(mobileLanguage, key);
   const [mode, setMode] = useState<"customer" | "admin">(() => window.location.pathname.replace(/\/$/, "") === "/admin" ? "admin" : "customer");
   const [section, setSection] = useState<Section>("overview");
   const [plans, setPlans] = useState<Plan[]>([]);
@@ -303,11 +308,12 @@ export default function App() {
       const records = await api<{ payments: Payment[]; tickets: WifiTicket[] }>("/api/my/records");
       setMyPayments(records.payments);
       setMyTickets(records.tickets);
+      void scheduleTicketExpiryReminders(records.tickets, mobileLanguage).catch((notificationError) => console.warn("Ticket expiry reminders could not be scheduled:", notificationError));
     } catch (e) { fail((e as Error).message); }
   };
   useEffect(() => {
     if (mode === "customer" && session) loadMyRecords();
-  }, [session?.access_token, mode]);
+  }, [session?.access_token, mode, mobileLanguage]);
 
   useEffect(() => {
     if (!session?.access_token) return;
@@ -799,11 +805,11 @@ export default function App() {
         <Brand />
         <div className="topbar-right">
           {mode === "customer" && <nav className="customer-desktop-nav" aria-label="Navigation principale">
-            <button className={customerView === "home" ? "active" : ""} onClick={() => goCustomerView("home")}>Accueil</button>
-            <button onClick={() => { if (customerView !== "home") goCustomerView("home"); document.getElementById("forfaits")?.scrollIntoView({ behavior: "smooth" }); }}>Forfaits</button>
-            <button className={customerView === "account" ? "active" : ""} onClick={() => session ? goCustomerView("account") : openAuth("customer")}>Mon compte</button>
-            {session && <button className={customerView === "tickets" ? "active" : ""} onClick={() => goCustomerView("tickets")}>Mes tickets</button>}
-            {session && <button className={customerView === "requests" ? "active" : ""} onClick={() => goCustomerView("requests")}>Mes demandes</button>}
+            <button className={customerView === "home" ? "active" : ""} onClick={() => goCustomerView("home")}>{t("home")}</button>
+            <button onClick={() => { if (customerView !== "home") goCustomerView("home"); document.getElementById("forfaits")?.scrollIntoView({ behavior: "smooth" }); }}>{t("plans")}</button>
+            <button className={customerView === "account" ? "active" : ""} onClick={() => session ? goCustomerView("account") : openAuth("customer")}>{t("myAccount")}</button>
+            {session && <button className={customerView === "tickets" ? "active" : ""} onClick={() => goCustomerView("tickets")}>{t("tickets")}</button>}
+            {session && <button className={customerView === "requests" ? "active" : ""} onClick={() => goCustomerView("requests")}>{t("requests")}</button>}
           </nav>}
           {mode === "customer" && canOpenAdminDashboard && <button className="mode-switch" onClick={openAdminDashboard}><LayoutDashboard size={16} /> Dashboard</button>}
           {mode === "customer" && <button className="customer-profile-button" aria-label="Mon compte" title="Mon compte" onClick={() => session ? goCustomerView("account") : openAuth("customer")}><UserRound size={19}/></button>}
@@ -859,23 +865,23 @@ export default function App() {
             {customerNotices.map(n=><div className="panel table-panel" key={n.id}><b>Information importante</b><p>{n.reason}</p><small>{date(n.created_at)}</small></div>)}
             {customerDiscount.percent>0 && <div className="panel table-panel"><b>Votre rabais : {customerDiscount.percent}%</b><p>Cette réduction sera automatiquement appliquée lors de votre paiement.</p></div>}
             <form className="panel create-ticket-form" onSubmit={async e=>{e.preventDefault();setBusy(true);try{const result=await api<{profile:Profile}>("/api/me",{method:"PATCH",body:JSON.stringify({fullName:profileNameDraft,phone:profilePhoneDraft})});setProfile({...result.profile,email:profile?.email});notify("Votre profil a été mis à jour.");}catch(err){fail((err as Error).message);}finally{setBusy(false);}}}>
-              <div><label>Nom complet</label><input value={profileNameDraft} onChange={e=>setProfileNameDraft(e.target.value)} required minLength={2}/></div>
-              <div><label>Adresse e-mail</label><input value={profile?.email||""} readOnly/></div>
+              <div><label>{t("fullName")}</label><input value={profileNameDraft} onChange={e=>setProfileNameDraft(e.target.value)} required minLength={2}/></div>
+              <div><label>{t("email")}</label><input value={profile?.email||""} readOnly/></div>
               <div><label>Téléphone</label><input value={profilePhoneDraft} onChange={e=>setProfilePhoneDraft(e.target.value)} required minLength={7}/></div>
               <button className="button button-primary" disabled={busy}>Enregistrer mon profil</button>
             </form>
           </section>}
           {session && customerView === "account" && <section className="customer-account-section">
-            <div className="customer-view-heading"><button className="customer-back-button" onClick={returnCustomerPage}><ArrowLeft size={16}/> Retour</button><div className="eyebrow">ESPACE CLIENT</div><h2>Mon compte</h2><p>Gérez vos coordonnées et la sécurité de votre compte.</p></div>
+            <div className="customer-view-heading"><button className="customer-back-button" onClick={returnCustomerPage}><ArrowLeft size={16}/> Retour</button><div className="eyebrow">ESPACE CLIENT</div><h2>{t("myAccount")}</h2><p>{t("manageProfile")}</p></div>
             {customerNotices.map(n=><div className="panel customer-info-panel" key={n.id}><b>Information importante</b><p>{n.reason}</p><small>{date(n.created_at)}</small></div>)}
             <div className="panel customer-reference-card"><div><span>VOTRE RÉFÉRENCE CLIENT</span><strong>{profile?.customer_reference || "En cours de génération"}</strong><small>Cette référence est personnelle. Conservez-la pour identifier votre compte auprès de Skynet Wi-Fi.</small></div></div>
             {customerDiscount.percent>0 && <div className="panel customer-info-panel"><b>Votre rabais : {customerDiscount.percent}%</b><p>Cette réduction sera automatiquement appliquée lors de votre paiement.</p></div>}
-            <form className="panel customer-settings-form" onSubmit={saveCustomerProfile}><h3>Mes informations</h3><div><label>Nom complet</label><input value={profileNameDraft} onChange={e=>setProfileNameDraft(e.target.value)} required minLength={2}/></div><div><label>Adresse e-mail</label><input value={profile?.email||""} readOnly/></div><div><label>Numéro de téléphone</label><input type="tel" inputMode="tel" value={profilePhoneDraft} onChange={e=>setProfilePhoneDraft(e.target.value)} required minLength={7}/></div><button className="button button-primary" disabled={busy}>Enregistrer mes informations</button></form>
-            <form className="panel customer-settings-form" onSubmit={changeCustomerPassword}><h3><KeyRound size={18}/> Changer mon mot de passe</h3><div><label>Mot de passe actuel</label><input type="password" autoComplete="current-password" value={currentPassword} onChange={e=>setCurrentPassword(e.target.value)} required/></div><div><label>Nouveau mot de passe</label><input type="password" autoComplete="new-password" minLength={8} value={newPassword} onChange={e=>setNewPassword(e.target.value)} required/><small>8 caractères minimum.</small></div><div><label>Confirmer le nouveau mot de passe</label><input type="password" autoComplete="new-password" minLength={8} value={confirmNewPassword} onChange={e=>setConfirmNewPassword(e.target.value)} required/></div><button className="button button-primary" disabled={busy}>Mettre à jour le mot de passe</button></form>
-            <div className="customer-account-actions"><button className="button button-outline" onClick={handleSignOut}><LogOut size={16}/> Déconnexion</button></div>
+            <form className="panel customer-settings-form" onSubmit={saveCustomerProfile}><h3>{t("myInfo")}</h3><div><label>Nom complet</label><input value={profileNameDraft} onChange={e=>setProfileNameDraft(e.target.value)} required minLength={2}/></div><div><label>Adresse e-mail</label><input value={profile?.email||""} readOnly/></div><div><label>{t("phone")}</label><input type="tel" inputMode="tel" value={profilePhoneDraft} onChange={e=>setProfilePhoneDraft(e.target.value)} required minLength={7}/></div><button className="button button-primary" disabled={busy}>{t("saveInfo")}</button></form>
+            <form className="panel customer-settings-form" onSubmit={changeCustomerPassword}><h3><KeyRound size={18}/> {t("changePassword")}</h3><div><label>{t("currentPassword")}</label><input type="password" autoComplete="current-password" value={currentPassword} onChange={e=>setCurrentPassword(e.target.value)} required/></div><div><label>{t("newPassword")}</label><input type="password" autoComplete="new-password" minLength={8} value={newPassword} onChange={e=>setNewPassword(e.target.value)} required/><small>8 caractères minimum.</small></div><div><label>{t("confirmPassword")}</label><input type="password" autoComplete="new-password" minLength={8} value={confirmNewPassword} onChange={e=>setConfirmNewPassword(e.target.value)} required/></div><button className="button button-primary" disabled={busy}>{t("updatePassword")}</button></form>
+            <MobileSettings userId={session.user.id} language={mobileLanguage} onLanguageChange={setMobileLanguage} onNotice={notify}/><div className="customer-account-actions"><button className="button button-outline" onClick={handleSignOut}><LogOut size={16}/> {t("signOut")}</button></div>
           </section>}
-          {session && customerView === "tickets" && <section className="customer-records-page"><div className="customer-view-heading"><button className="customer-back-button" onClick={returnCustomerPage}><ArrowLeft size={16}/> Retour</button><div className="eyebrow">ESPACE CLIENT</div><h2>Mes tickets</h2><p>Retrouvez les tickets Wi-Fi créés après confirmation de vos paiements.</p><button className="button button-outline" onClick={loadMyRecords}><RefreshCw size={14}/> Actualiser</button></div><div className="panel table-panel"><div className="panel-heading"><div><h3>Mes tickets Wi-Fi</h3><p>Vos codes de connexion.</p></div></div>{myTickets.length===0?<div className="empty-table"><Ticket/><span>Aucun ticket délivré pour le moment.</span></div>:<div className="my-record-list">{myTickets.map(t=><div className="my-record-row ticket-record" key={t.id}><div><b>{t.router_username||"Code en préparation"}</b><small>{t.wifi_plans?.name||"Forfait Wi-Fi"} · {date(t.issued_at)}</small></div><Status value={t.status}/></div>)}</div>}<p className="field-help">Les tickets seront utilisables dès que le routeur MikroTik sera installé et connecté.</p></div></section>}
-          {session && customerView === "requests" && <section className="customer-records-page"><div className="customer-view-heading"><button className="customer-back-button" onClick={returnCustomerPage}><ArrowLeft size={16}/> Retour</button><div className="eyebrow">ESPACE CLIENT</div><h2>Mes demandes</h2><p>Suivez l’état de vos demandes de paiement.</p><button className="button button-outline" onClick={loadMyRecords}><RefreshCw size={14}/> Actualiser</button></div><div className="panel table-panel"><div className="panel-heading"><div><h3>Historique des demandes</h3><p>Les demandes de paiement associées à votre compte.</p></div></div>{myPayments.length===0?<div className="empty-table"><CreditCard/><span>Aucune demande enregistrée.</span></div>:<div className="my-record-list">{myPayments.map(p=><div className="my-record-row" key={p.id}><div><b>{p.wifi_plans?.name||"Forfait Wi-Fi"}</b><small>{date(p.created_at)} · {paymentLabel(p.payment_method,p.provider_payload?.provider)}</small></div><strong>{money(Number(p.amount),p.currency)}</strong><Status value={p.status}/></div>)}</div>}</div></section>}
+          {session && customerView === "tickets" && <section className="customer-records-page"><div className="customer-view-heading"><button className="customer-back-button" onClick={returnCustomerPage}><ArrowLeft size={16}/> Retour</button><div className="eyebrow">ESPACE CLIENT</div><h2>{t("myTickets")}</h2><p>{t("ticketIntro")}</p><button className="button button-outline" onClick={loadMyRecords}><RefreshCw size={14}/> Actualiser</button></div><div className="panel table-panel"><div className="panel-heading"><div><h3>{t("wifiTickets")}</h3><p>{t("connectionCodes")}</p></div></div>{myTickets.length===0?<div className="empty-table"><Ticket/><span>{t("noTickets")}</span></div>:<div className="my-record-list">{myTickets.map(t=><div className="my-record-row ticket-record" key={t.id}><div><b>{t.router_username||"Code en préparation"}</b><small>{t.wifi_plans?.name||"Forfait Wi-Fi"} · {date(t.issued_at)}</small></div><Status value={t.status}/></div>)}</div>}<p className="field-help">Les tickets seront utilisables dès que le routeur MikroTik sera installé et connecté.</p></div></section>}
+          {session && customerView === "requests" && <section className="customer-records-page"><div className="customer-view-heading"><button className="customer-back-button" onClick={returnCustomerPage}><ArrowLeft size={16}/> Retour</button><div className="eyebrow">ESPACE CLIENT</div><h2>{t("myRequests")}</h2><p>{t("requestIntro")}</p><button className="button button-outline" onClick={loadMyRecords}><RefreshCw size={14}/> Actualiser</button></div><div className="panel table-panel"><div className="panel-heading"><div><h3>{t("requestHistory")}</h3><p>{t("associatedPayments")}</p></div></div>{myPayments.length===0?<div className="empty-table"><CreditCard/><span>{t("noRequests")}</span></div>:<div className="my-record-list">{myPayments.map(p=><div className="my-record-row" key={p.id}><div><b>{p.wifi_plans?.name||"Forfait Wi-Fi"}</b><small>{date(p.created_at)} · {paymentLabel(p.payment_method,p.provider_payload?.provider)}</small></div><strong>{money(Number(p.amount),p.currency)}</strong><Status value={p.status}/>{p.status==="confirmed"&&<button className="button button-outline receipt-action" type="button" onClick={()=>void createPaymentReceipt(p,profile?.full_name||profile?.email||"Client",mobileLanguage).then(()=>notify(t("receiptReady"))).catch((receiptError)=>fail((receiptError as Error).message))}>{t("receipt")}</button>}</div>)}</div>}</div></section>}
           <section className={`plans-section ${customerView !== "home" ? "hidden-customer-view" : ""}`} id="forfaits">
             <div className="section-heading"><div><div className="eyebrow">NOS OFFRES</div><h2>Choisissez votre connexion</h2><p>Les prix affichés proviennent directement du catalogue Skynet Wi-Fi.</p></div><span className="no-price-note">{catalogLoading?"Chargement des forfaits":catalogError?"Catalogue indisponible":"Forfaits synchronisés"}</span></div>
             {catalogError ? <div className="panel error-panel">{catalogError} <button className="button button-outline" onClick={loadPlans}>Réessayer</button></div> : catalogLoading ? <div className="panel empty-table">Chargement des forfaits…</div> : activePlans.length === 0 ? <div className="panel empty-table">Aucun forfait actif pour le moment.</div> : <div className="plan-grid">
@@ -903,10 +909,10 @@ export default function App() {
           <footer className={`footer ${customerView !== "home" ? "hidden-customer-view" : ""}`}><Brand/><span>© {new Date().getFullYear()} Skynet Wi-Fi. Tous droits réservés.</span><span>Support : contactez l’administrateur du réseau.</span></footer>
         </main>
         {Capacitor.isNativePlatform() && mode === "customer" && session && <nav className="native-bottom-nav" aria-label="Navigation application">
-          <button className={customerView === "home" ? "active" : ""} onClick={()=>goCustomerView("home")}><Wifi size={20}/><span>Accueil</span></button>
-          <button onClick={()=>{goCustomerView("home");setTimeout(()=>document.getElementById("forfaits")?.scrollIntoView({behavior:"smooth"}),50);}}><Zap size={20}/><span>Forfaits</span></button>
-          <button className={customerView === "tickets" ? "active" : ""} onClick={()=>goCustomerView("tickets")}><Ticket size={20}/><span>Tickets</span></button>
-          <button className={customerView === "account" ? "active" : ""} onClick={()=>goCustomerView("account")}><UserRound size={20}/><span>Compte</span></button>
+          <button className={customerView === "home" ? "active" : ""} onClick={()=>goCustomerView("home")}><Wifi size={20}/><span>{t("home")}</span></button>
+          <button onClick={()=>{goCustomerView("home");setTimeout(()=>document.getElementById("forfaits")?.scrollIntoView({behavior:"smooth"}),50);}}><Zap size={20}/><span>{t("plans")}</span></button>
+          <button className={customerView === "tickets" ? "active" : ""} onClick={()=>goCustomerView("tickets")}><Ticket size={20}/><span>{t("tickets")}</span></button>
+          <button className={customerView === "account" ? "active" : ""} onClick={()=>goCustomerView("account")}><UserRound size={20}/><span>{t("account")}</span></button>
         </nav>}
         </>
       ) : (
