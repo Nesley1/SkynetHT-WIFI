@@ -2,6 +2,14 @@ name: Mobile app builds
 
 on:
   workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "apps/api/**"
+      - "package.json"
+      - "capacitor.config.ts"
+      - ".github/workflows/mobile-build.yml"
   push:
     branches: [main]
     paths:
@@ -89,6 +97,8 @@ jobs:
         run: npm run build
       - name: Create iOS project
         run: npx cap add ios
+      - name: Add Face ID usage description
+        run: /usr/libexec/PlistBuddy -c "Add :NSFaceIDUsageDescription string Skynet HT Wi-Fi uses Face ID to protect access to your account." ios/App/App/Info.plist || /usr/libexec/PlistBuddy -c "Set :NSFaceIDUsageDescription Skynet HT Wi-Fi uses Face ID to protect access to your account." ios/App/App/Info.plist
       - name: Generate iOS app icons
         run: npx capacitor-assets generate
       - name: Sync iOS project
