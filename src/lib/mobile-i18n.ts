@@ -55,6 +55,7 @@ const messages: Record<MobileLanguage, Record<string, string>> = {
     noAccount: "Vous n’avez pas de compte ?", alreadyAccount: "Vous avez déjà un compte ?", createMyAccount: "Créer mon compte",
     signInButton: "Se connecter", signUpButton: "Créer un compte / Connexion",
     currentPin: "PIN actuel", removePin: "Désactiver le PIN",
+    statusPending: "En attente", statusConfirmed: "Confirmé", statusRejected: "Refusé", statusRefunded: "Remboursé", statusCreated: "Créé", statusActive: "Actif", statusExpired: "Expiré", statusBlocked: "Bloqué", statusRevoked: "Révoqué",
   },
   ht: {
     home: "Akèy", plans: "Pakè", tickets: "Tikè", account: "Kont", requests: "Demann mwen yo",
@@ -110,6 +111,7 @@ const messages: Record<MobileLanguage, Record<string, string>> = {
     noAccount: "Ou poko gen kont?", alreadyAccount: "Ou deja gen kont?", createMyAccount: "Kreye kont mwen",
     signInButton: "Konekte", signUpButton: "Kreye kont / Konekte",
     currentPin: "PIN aktyèl", removePin: "Dezaktive PIN lan",
+    statusPending: "Ap tann", statusConfirmed: "Konfime", statusRejected: "Refize", statusRefunded: "Ranbouse", statusCreated: "Kreye", statusActive: "Aktif", statusExpired: "Ekspire", statusBlocked: "Bloke", statusRevoked: "Anile",
   },
   en: {
     home: "Home", plans: "Plans", tickets: "Tickets", account: "Account", requests: "My requests",
@@ -165,6 +167,7 @@ const messages: Record<MobileLanguage, Record<string, string>> = {
     noAccount: "Don't have an account?", alreadyAccount: "Already have an account?", createMyAccount: "Create my account",
     signInButton: "Sign in", signUpButton: "Create account / Sign in",
     currentPin: "Current PIN", removePin: "Disable PIN",
+    statusPending: "Pending", statusConfirmed: "Confirmed", statusRejected: "Rejected", statusRefunded: "Refunded", statusCreated: "Created", statusActive: "Active", statusExpired: "Expired", statusBlocked: "Blocked", statusRevoked: "Revoked",
   },
 };
 
