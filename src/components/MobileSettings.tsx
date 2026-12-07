@@ -9,6 +9,7 @@ type Props = {
   language: MobileLanguage;
   onLanguageChange: (language: MobileLanguage) => void;
   onNotice: (message: string) => void;
+  showSettings: boolean;
 };
 
 async function hashPin(pin: string, salt: string) {
@@ -22,10 +23,11 @@ async function hashPin(pin: string, salt: string) {
   return Array.from(new Uint8Array(bits), (value) => value.toString(16).padStart(2, "0")).join("");
 }
 
-export default function MobileSettings({ userId, language, onLanguageChange, onNotice }: Props) {
+export default function MobileSettings({ userId, language, onLanguageChange, onNotice, showSettings }: Props) {
   const [theme, setTheme] = useState<"light" | "dark">("light");
   const [pinConfigured, setPinConfigured] = useState(false);
   const [biometricEnabled, setBiometricEnabled] = useState(false);
+  const [expiryRemindersEnabled, setExpiryRemindersEnabled] = useState(true);
   const [pinDraft, setPinDraft] = useState("");
   const [pinConfirm, setPinConfirm] = useState("");
   const [pinEntry, setPinEntry] = useState("");
@@ -39,11 +41,12 @@ export default function MobileSettings({ userId, language, onLanguageChange, onN
   useEffect(() => {
     let alive = true;
     (async () => {
-      const [savedTheme, savedPin, savedBiometric, savedLanguage] = await Promise.all([
+      const [savedTheme, savedPin, savedBiometric, savedLanguage, savedReminders] = await Promise.all([
         Preferences.get({ key: prefix + "theme" }),
         Preferences.get({ key: prefix + "pinHash" }),
         Preferences.get({ key: prefix + "biometric" }),
         Preferences.get({ key: prefix + "language" }),
+        Preferences.get({ key: prefix + "expiryReminders" }),
       ]);
       if (!alive) return;
       const nextTheme = savedTheme.value === "dark" ? "dark" : "light";
@@ -51,6 +54,7 @@ export default function MobileSettings({ userId, language, onLanguageChange, onN
       document.documentElement.dataset.theme = nextTheme;
       setPinConfigured(Boolean(savedPin.value));
       setBiometricEnabled(savedBiometric.value === "true");
+      setExpiryRemindersEnabled(savedReminders.value !== "false");
       if (savedLanguage.value === "fr" || savedLanguage.value === "ht" || savedLanguage.value === "en") {
         onLanguageChange(savedLanguage.value);
       }
@@ -60,7 +64,7 @@ export default function MobileSettings({ userId, language, onLanguageChange, onN
   }, [userId]);
 
   useEffect(() => {
-    if (!native || !pinConfigured) return;
+    if (!native || !pinConfigured || locked) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const lock = () => setLocked(true);
     const resetTimer = () => {
@@ -87,6 +91,13 @@ export default function MobileSettings({ userId, language, onLanguageChange, onN
     setTheme(value);
     document.documentElement.dataset.theme = value;
     await Preferences.set({ key: prefix + "theme", value });
+    onNotice(t("settingsSaved"));
+  };
+
+  const saveExpiryReminders = async (enabled: boolean) => {
+    setExpiryRemindersEnabled(enabled);
+    await Preferences.set({ key: prefix + "expiryReminders", value: String(enabled) });
+    window.dispatchEvent(new CustomEvent("skynet-mobile-reminders-change", { detail: { enabled } }));
     onNotice(t("settingsSaved"));
   };
 
@@ -161,7 +172,7 @@ export default function MobileSettings({ userId, language, onLanguageChange, onN
   if (!native) return null;
 
   return <>
-    <section className="panel mobile-preferences">
+    {showSettings && <section className="panel mobile-preferences">
       <div className="mobile-preferences-heading"><div><h3>{t("appSettings")}</h3><p>Paramètres enregistrés sur cet appareil.</p></div></div>
       <div className="mobile-preference-row">
         <label htmlFor="mobile-language">{t("language")}</label>
@@ -186,11 +197,15 @@ export default function MobileSettings({ userId, language, onLanguageChange, onN
         {pinConfigured && <span className="mobile-setting-status">PIN aktive · verrouillage après 5 min d’inactivité</span>}
       </div>
       <div className="mobile-preference-row">
+        <div><b>{t("expiryReminder")}</b><small>{expiryRemindersEnabled ? "Aktive" : "Pa aktive"}</small></div>
+        <input aria-label={t("expiryReminder")} type="checkbox" checked={expiryRemindersEnabled} onChange={(event) => void saveExpiryReminders(event.target.checked)}/>
+      </div>
+      <div className="mobile-preference-row">
         <div><b>{t("biometric")}</b><small> {biometricEnabled ? "Aktive" : "Pa aktive"}</small></div>
         <button className="button button-outline" type="button" disabled={busy} onClick={() => void toggleBiometric()}>{t("enableBiometric")}</button>
       </div>
       {message && <p className="field-error">{message}</p>}
-    </section>
+    </section>}
 
     {locked && <div className="mobile-lock-screen" role="dialog" aria-modal="true" aria-label={t("unlock")}>
       <div className="mobile-lock-card">
