@@ -42,18 +42,18 @@ export async function scheduleTicketExpiryReminders(
 ): Promise<{ scheduled: number; permission: boolean }> {
   if (!Capacitor.isNativePlatform()) return { scheduled: 0, permission: false };
   const reminderSetting = await Preferences.get({ key: `skynet.mobile.${userId}.expiryReminders` });
+  const pending = await LocalNotifications.getPending();
+  const managed = pending.notifications.filter((item) => item.id >= notificationBase && item.id < notificationBase + 90000);
+  if (managed.length) await LocalNotifications.cancel({ notifications: managed.map(({ id }) => ({ id })) });
+  if (reminderSetting.value === "false") return { scheduled: 0, permission: true };
+
   const permission = await LocalNotifications.checkPermissions();
   const granted = permission.display === "granted"
     ? permission
     : await LocalNotifications.requestPermissions();
   if (granted.display !== "granted") return { scheduled: 0, permission: false };
 
-  const pending = await LocalNotifications.getPending();
-  const managed = pending.notifications.filter((item) => item.id >= notificationBase && item.id < notificationBase + 90000);
-  if (managed.length) await LocalNotifications.cancel({ notifications: managed.map(({ id }) => ({ id })) });
-
   const now = Date.now();
-  if (reminderSetting.value === "false") return { scheduled: 0, permission: true };
   const notifications: Array<{
     id: number;
     title: string;
