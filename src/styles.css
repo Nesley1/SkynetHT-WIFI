@@ -861,3 +861,45 @@
 .native-app-shell .toast{bottom:calc(86px + env(safe-area-inset-bottom) + 12px);left:16px;right:16px;max-width:none;width:auto;justify-content:flex-start}
 
 .promotion-admin-list{display:grid;gap:12px;margin-top:18px}.promotion-admin-list h3{margin:0;color:#17324a;font:800 17px Manrope,sans-serif}.promotion-admin-item{display:flex;align-items:center;gap:14px;padding:12px;border:1px solid #dce5ed;border-radius:14px;background:#fff}.promotion-admin-item>img{width:84px;height:84px;object-fit:cover;border-radius:9px;background:#f2f5f8}.promotion-admin-item-copy{display:grid;gap:4px;flex:1;min-width:0}.promotion-admin-item-copy small{color:#65798a;overflow-wrap:anywhere}.promotion-admin-item-copy span{font-size:12px;color:#16845b;font-weight:700}.promotion-modal-pagination{display:flex;align-items:center;justify-content:center;gap:18px;margin-top:14px}.promotion-modal-pagination button{width:36px;height:34px;border:1px solid #d8e2eb;border-radius:9px;background:#f5f8fb;color:#17324a;font-size:20px;cursor:pointer}.promotion-modal-pagination span{font-size:12px;color:#617589;font-weight:700}.button-danger{background:#fff0f0;color:#b42318;border:1px solid #f3c5c5}@media(max-width:520px){.promotion-admin-item{align-items:flex-start;flex-wrap:wrap}.promotion-admin-item-copy{min-width:calc(100% - 110px)}.promotion-admin-item>.button{margin-left:auto}}
+
+
+/* Mobile preferences, local security gate and receipt actions */
+.mobile-preferences{padding:18px;margin:16px 0}
+.mobile-preferences-heading h3{margin:0;font:800 15px Manrope;color:#18344c}
+.mobile-preferences-heading p{margin:5px 0 14px;font-size:10px;color:#8997a5}
+.mobile-preference-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid #edf1f5}
+.mobile-preference-row>label,.mobile-preference-row b{font-size:11px;font-weight:800;color:#42596e}
+.mobile-preference-row small{display:block;font-size:9px;color:#8a99a8;margin-top:3px}
+.mobile-preference-row select,.mobile-pin-fields input{border:1px solid #dce5ed;border-radius:8px;background:#fff;color:#29445b;padding:9px 11px;font-size:11px;min-width:130px}
+.mobile-security-block{border-top:1px solid #edf1f5;padding:14px 0}
+.mobile-security-block h4{font-size:11px;margin:0 0 5px;color:#42596e}
+.mobile-security-block p{font-size:9px;line-height:1.55;color:#8796a5;margin:0 0 10px}
+.mobile-pin-fields{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.mobile-pin-fields input{min-width:0;width:100%}
+.mobile-pin-fields button{grid-column:1/-1}
+.mobile-setting-status{display:block;color:#18865f;font-size:9px;font-weight:800;margin-top:9px}
+.receipt-action{padding:7px 9px;font-size:9px;white-space:nowrap}
+.mobile-lock-screen{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:22px;background:linear-gradient(145deg,#071a2b,#0d4262)}
+.mobile-lock-card{width:min(100%,360px);padding:26px 22px;background:#fff;border-radius:20px;box-shadow:0 25px 90px #00172d80;text-align:center}
+.mobile-lock-card .setting-icon{margin:0 auto 14px}
+.mobile-lock-card h2{font:800 20px Manrope;color:#17334a;margin:0 0 6px}
+.mobile-lock-card p{font-size:11px;color:#8291a0}
+.mobile-lock-card input{width:100%;border:1px solid #dce5ed;border-radius:10px;padding:13px;text-align:center;letter-spacing:8px;font-size:18px;margin:8px 0 12px}
+.mobile-lock-card .button{margin-top:8px}
+html[data-theme="dark"] body{background:#0b1723;color:#e5edf5}
+html[data-theme="dark"] .app-shell{background:#0b1723;color:#e5edf5}
+html[data-theme="dark"] .topbar,html[data-theme="dark"] .native-bottom-nav{background:#101f2d;border-color:#24394b}
+html[data-theme="dark"] .customer-account-section,html[data-theme="dark"] .customer-records-page{color:#e5edf5}
+html[data-theme="dark"] .panel,html[data-theme="dark"] .customer-menu-panel,html[data-theme="dark"] .plan-card,html[data-theme="dark"] .modal-card,html[data-theme="dark"] .mobile-preferences{background:#142536;border-color:#294155;color:#e5edf5}
+html[data-theme="dark"] .customer-view-heading h2,html[data-theme="dark"] .mobile-preferences-heading h3,html[data-theme="dark"] .mobile-preference-row>label,html[data-theme="dark"] .mobile-preference-row b,html[data-theme="dark"] .mobile-security-block h4,html[data-theme="dark"] .customer-settings-form h3,html[data-theme="dark"] .customer-settings-form label{color:#e5edf5}
+html[data-theme="dark"] .customer-view-heading p,html[data-theme="dark"] .mobile-preferences-heading p,html[data-theme="dark"] .mobile-security-block p,html[data-theme="dark"] .mobile-preference-row small{color:#9eb2c4}
+html[data-theme="dark"] .customer-settings-form input,html[data-theme="dark"] .mobile-preference-row select,html[data-theme="dark"] .mobile-pin-fields input{background:#0d1d2b;border-color:#355068;color:#e5edf5}
+html[data-theme="dark"] .customer-menu-panel button{background:transparent;color:#d9e7f2}
+html[data-theme="dark"] .native-bottom-nav button{color:#a4b6c6}
+html[data-theme="dark"] .native-bottom-nav button.active{color:#64d8ef}
+html[data-theme="dark"] .native-record-summary{background:#142536;border-color:#294155}
+html[data-theme="dark"] .native-record-counts button{background:#102234;border-color:#294155;color:#e5edf5}
+html[data-theme="dark"] .native-record-counts span,html[data-theme="dark"] .native-latest-record>div>span{color:#a5b8c8}
+html[data-theme="dark"] .native-latest-record>div>b{color:#e5edf5}
+html[data-theme="dark"] .customer-settings-form input[readonly]{background:#203346;color:#a8b8c7}
+@media(max-width:420px){.mobile-pin-fields{grid-template-columns:1fr}.mobile-pin-fields button{grid-column:auto}.mobile-preference-row{align-items:flex-start;flex-direction:column}.mobile-preference-row select,.mobile-preference-row .button{width:100%}.receipt-action{font-size:8px;padding:6px}}
