@@ -22,7 +22,13 @@
     "@capacitor/android": "^8.0.0",
     "@capacitor/ios": "^8.0.0",
     "@capacitor/splash-screen": "^8.0.0",
-    "@capacitor/app": "^8.0.0"
+    "@capacitor/app": "^8.0.0",
+    "@capacitor/local-notifications": "^8.0.0",
+    "@capacitor/preferences": "^8.0.0",
+    "@capacitor/filesystem": "^8.0.0",
+    "@capacitor/share": "^8.0.0",
+    "@aparajita/capacitor-biometric-auth": "^10.0.0",
+    "jspdf": "^3.0.4"
   },
   "devDependencies": {
     "@types/react": "18.3.18",
