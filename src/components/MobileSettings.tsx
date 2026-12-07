@@ -31,6 +31,7 @@ export default function MobileSettings({ userId, language, onLanguageChange, onN
   const [pinDraft, setPinDraft] = useState("");
   const [pinConfirm, setPinConfirm] = useState("");
   const [pinEntry, setPinEntry] = useState("");
+  const [pinCurrent, setPinCurrent] = useState("");
   const [locked, setLocked] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -143,6 +144,30 @@ export default function MobileSettings({ userId, language, onLanguageChange, onN
     } finally { setBusy(false); }
   };
 
+  const disablePin = async () => {
+    setMessage("");
+    if (!/^\\d{4,8}$/.test(pinCurrent)) { setMessage(t("wrongPin")); return; }
+    setBusy(true);
+    try {
+      const [{ value: salt }, { value: storedHash }] = await Promise.all([
+        Preferences.get({ key: prefix + "pinSalt" }),
+        Preferences.get({ key: prefix + "pinHash" }),
+      ]);
+      const candidate = salt ? await hashPin(pinCurrent, salt) : "";
+      if (!storedHash || candidate !== storedHash) { setMessage(t("wrongPin")); return; }
+      await Promise.all([
+        Preferences.remove({ key: prefix + "pinSalt" }),
+        Preferences.remove({ key: prefix + "pinHash" }),
+        Preferences.set({ key: prefix + "biometric", value: "false" }),
+      ]);
+      setPinConfigured(false);
+      setBiometricEnabled(false);
+      setPinCurrent("");
+      setLocked(false);
+      onNotice(t("settingsSaved"));
+    } finally { setBusy(false); }
+  };
+
   const unlockWithPin = async () => {
     setMessage("");
     if (!/^\d{4,8}$/.test(pinEntry)) { setMessage(t("wrongPin")); return; }
@@ -195,6 +220,10 @@ export default function MobileSettings({ userId, language, onLanguageChange, onN
           <button className="button button-primary" type="button" disabled={busy} onClick={() => void savePin()}>{t("setPin")}</button>
         </div>
         {pinConfigured && <span className="mobile-setting-status">PIN aktive · verrouillage après 5 min d’inactivité</span>}
+        {pinConfigured && <div className="mobile-pin-fields mobile-pin-remove">
+          <input aria-label={t("currentPin")} inputMode="numeric" type="password" maxLength={8} value={pinCurrent} onChange={(event) => setPinCurrent(event.target.value.replace(/\\D/g, ""))} placeholder={t("currentPin")}/>
+          <button className="button button-outline" type="button" disabled={busy} onClick={() => void disablePin()}>{t("removePin")}</button>
+        </div>}
       </div>
       <div className="mobile-preference-row">
         <div><b>{t("expiryReminder")}</b><small>{expiryRemindersEnabled ? "Aktive" : "Pa aktive"}</small></div>
