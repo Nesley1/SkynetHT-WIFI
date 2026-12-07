@@ -916,3 +916,9 @@ html[data-theme="dark"] .mobile-pin-remove{border-color:#294155}
 html[data-theme="dark"] .native-notifications{background:#142536;border-color:#294155}
 html[data-theme="dark"] .native-notifications-heading,html[data-theme="dark"] .native-notifications article b{color:#e5edf5}
 html[data-theme="dark"] .native-notifications article{border-color:#294155}
+
+/* Native app header theme shortcut */
+.mobile-theme-toggle{width:38px;height:38px;border:1px solid #dce6ef;border-radius:50%;background:#fff;color:#1c4969;display:flex;align-items:center;justify-content:center;gap:0;padding:0;position:relative}
+.mobile-theme-toggle svg{width:16px;height:16px}.mobile-theme-toggle svg:first-child{margin-right:-4px;color:#e5a33d}.mobile-theme-toggle svg:last-child{color:#45617a}
+html[data-theme="dark"] .mobile-theme-toggle{background:#142536;border-color:#355068;color:#e5edf5}
+.mobile-preferences{margin-top:20px}
