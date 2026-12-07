@@ -906,3 +906,13 @@ html[data-theme="dark"] .customer-settings-form input[readonly]{background:#2033
 
 .mobile-pin-remove{margin-top:10px;padding-top:10px;border-top:1px solid #edf1f5}.mobile-pin-remove button{grid-column:1/-1}
 html[data-theme="dark"] .mobile-pin-remove{border-color:#294155}
+
+.native-notifications{margin:14px 0;padding:14px 16px;border:1px solid #dce9f0;border-radius:14px;background:#fff}
+.native-notifications-heading{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;color:#17364f;font-size:11px}
+.native-notifications-heading span{display:grid;place-items:center;min-width:22px;height:22px;border-radius:50%;background:#e8f5fb;color:#1378a4;font-weight:800}
+.native-notifications article{padding:9px 0;border-top:1px solid #edf2f6}
+.native-notifications article b{display:block;color:#3d566c;font-size:10px;line-height:1.5}
+.native-notifications article small{display:block;color:#91a0ad;font-size:9px;margin-top:4px}
+html[data-theme="dark"] .native-notifications{background:#142536;border-color:#294155}
+html[data-theme="dark"] .native-notifications-heading,html[data-theme="dark"] .native-notifications article b{color:#e5edf5}
+html[data-theme="dark"] .native-notifications article{border-color:#294155}
