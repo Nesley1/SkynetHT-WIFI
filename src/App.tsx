@@ -316,6 +316,14 @@ export default function App() {
   }, [session?.access_token, mode, mobileLanguage]);
 
   useEffect(() => {
+    const refreshExpiryReminders = () => {
+      if (mode === "customer" && session) void loadMyRecords();
+    };
+    window.addEventListener("skynet-mobile-reminders-change", refreshExpiryReminders);
+    return () => window.removeEventListener("skynet-mobile-reminders-change", refreshExpiryReminders);
+  }, [session?.access_token, mode, mobileLanguage]);
+
+  useEffect(() => {
     if (!session?.access_token) return;
     const params = new URLSearchParams(window.location.search);
     const transactionId = params.get("transaction_id");
