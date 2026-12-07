@@ -145,6 +145,7 @@ export async function createPaymentReceipt(payment: ReceiptPayment, customerName
   }
   const dataUri = pdf.output("datauristring");
   const base64 = dataUri.split(",")[1];
-  const saved = await Filesystem.writeFile({ path: filename, data: base64, directory: Directory.Cache });
+  const saved = await Filesystem.writeFile({ path: filename, data: base64, directory: Directory.Documents, recursive: true });
   await Share.share({ title: copy.title, text: `${copy.business} · ${status}`, url: saved.uri, dialogTitle: copy.title });
+  return { filename, uri: saved.uri };
 }
