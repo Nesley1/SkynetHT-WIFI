@@ -54,6 +54,7 @@ const messages: Record<MobileLanguage, Record<string, string>> = {
     forgotPassword: "Mot de passe oublié ?", sending: "Envoi…", pleaseWait: "Veuillez patienter…",
     noAccount: "Vous n’avez pas de compte ?", alreadyAccount: "Vous avez déjà un compte ?", createMyAccount: "Créer mon compte",
     signInButton: "Se connecter", signUpButton: "Créer un compte / Connexion",
+    currentPin: "PIN actuel", removePin: "Désactiver le PIN",
   },
   ht: {
     home: "Akèy", plans: "Pakè", tickets: "Tikè", account: "Kont", requests: "Demann mwen yo",
@@ -108,6 +109,7 @@ const messages: Record<MobileLanguage, Record<string, string>> = {
     forgotPassword: "Ou bliye modpas ou?", sending: "Ap voye…", pleaseWait: "Tanpri tann…",
     noAccount: "Ou poko gen kont?", alreadyAccount: "Ou deja gen kont?", createMyAccount: "Kreye kont mwen",
     signInButton: "Konekte", signUpButton: "Kreye kont / Konekte",
+    currentPin: "PIN aktyèl", removePin: "Dezaktive PIN lan",
   },
   en: {
     home: "Home", plans: "Plans", tickets: "Tickets", account: "Account", requests: "My requests",
@@ -162,6 +164,7 @@ const messages: Record<MobileLanguage, Record<string, string>> = {
     forgotPassword: "Forgot password?", sending: "Sending…", pleaseWait: "Please wait…",
     noAccount: "Don't have an account?", alreadyAccount: "Already have an account?", createMyAccount: "Create my account",
     signInButton: "Sign in", signUpButton: "Create account / Sign in",
+    currentPin: "Current PIN", removePin: "Disable PIN",
   },
 };
 
