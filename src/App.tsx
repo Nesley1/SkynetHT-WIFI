@@ -16,7 +16,7 @@ import {
 
 const API_URL = (import.meta.env.VITE_API_URL || "https://skynetht-wifi-api.onrender.com").replace(/\/$/, "");
 const AUTH_REDIRECT_URL = "https://skynetht-wifi.vercel.app";
-const SUPPORT_WHATSAPP = String(import.meta.env.VITE_SUPPORT_WHATSAPP || "").replace(/\\D/g, "");
+const SUPPORT_WHATSAPP = String(import.meta.env.VITE_SUPPORT_WHATSAPP || "").replace(/\D/g, "");
 type Section = "overview" | "customers" | "tickets" | "payments" | "plans" | "promotion" | "benefits" | "reports" | "settings";
 type Plan = {
   id: string; code: string; name: string; duration_seconds: number; max_devices: number;
