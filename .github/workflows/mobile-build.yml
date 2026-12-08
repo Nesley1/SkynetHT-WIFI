@@ -128,7 +128,7 @@ jobs:
               if build_types < 0 or release_block < 0:
                   raise SystemExit("Could not find release buildType in generated app/build.gradle")
               insert_at = release_block + len("release {")
-              source = source[:insert_at] + "\\n            signingConfig signingConfigs.release" + source[insert_at:]
+              source = source[:insert_at] + "\n            signingConfig signingConfigs.release" + source[insert_at:]
           gradle_file.write_text(source)
           PY
           export ANDROID_KEYSTORE_PATH="$KEYSTORE_PATH"
