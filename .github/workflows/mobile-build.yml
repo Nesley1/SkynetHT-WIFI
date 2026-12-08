@@ -52,6 +52,8 @@ jobs:
           packages: ''
       - name: Install dependencies
         run: npm install --no-audit --no-fund
+      - name: Validate API JavaScript syntax
+        run: node --check apps/api/server.js && node --check apps/api/router.js
       - name: Ensure Capacitor App plugin is installed
         run: npm install @capacitor/app@^8.0.0 --save --no-audit --no-fund
       - name: Generate source icon and splash images
