@@ -923,7 +923,7 @@ export default function App() {
               <div className="hero-actions">
                 <button className="button button-primary" onClick={()=>document.getElementById("forfaits")?.scrollIntoView({behavior:"smooth"})}>{t("seePlans")} <ArrowRight size={17}/></button>
                 {!session && <button className="button button-ghost" onClick={()=>openAuth("customer")}>Créer un compte / Connexion</button>}
-                {!Capacitor.isNativePlatform() && <a className="button button-ghost" href="https://github.com/Nesley1/SkynetHT-WIFI/releases/latest/download/app-release.apk"><Download size={17}/> Télécharger l’application Android</a>}
+                {!Capacitor.isNativePlatform() && <a className="button button-download-app" href="https://github.com/Nesley1/SkynetHT-WIFI/releases/latest/download/app-release.apk" aria-label="Télécharger l’application Android Skynet HT WiFi"><span className="download-app-icon"><Download size={17}/></span><span className="download-app-copy"><strong>Télécharger l’application</strong><small>APK Android</small></span></a>}
               </div>
               <div className="hero-trust"><span><ShieldCheck size={16}/> {t("verifiedPayments")}</span><span><Zap size={16}/> {t("ticketAfterConfirmation")}</span></div>
             </div>
