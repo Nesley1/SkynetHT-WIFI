@@ -824,9 +824,9 @@ export default function App() {
             {session && <button className={customerView === "tickets" ? "active" : ""} onClick={() => goCustomerView("tickets")}>{t("tickets")}</button>}
             {session && <button className={customerView === "requests" ? "active" : ""} onClick={() => goCustomerView("requests")}>{t("requests")}</button>}
           </nav>}
-          {mode === "customer" && Capacitor.isNativePlatform() && <button className="mobile-theme-toggle" type="button" aria-label="Changer le thème" title="Changer le thème" onClick={() => window.dispatchEvent(new CustomEvent("skynet-toggle-theme"))}><Sun size={18}/><Moon size={18}/></button>}
           {mode === "customer" && canOpenAdminDashboard && <button className="mode-switch" onClick={openAdminDashboard}><LayoutDashboard size={16} /> Dashboard</button>}
           {mode === "customer" && <button className="customer-profile-button" aria-label="Mon compte" title="Mon compte" onClick={() => session ? goCustomerView("account") : openAuth("customer")}><UserRound size={19}/></button>}
+          {mode === "customer" && Capacitor.isNativePlatform() && <button className="mobile-theme-toggle" type="button" aria-label="Changer le thème" title="Changer le thème" onClick={() => window.dispatchEvent(new CustomEvent("skynet-toggle-theme"))}><Sun size={18}/><Moon size={18}/></button>}
           {mode === "customer" && session && <button className="customer-menu-button" aria-label="Ouvrir le menu" aria-expanded={customerMenuOpen} onClick={() => setCustomerMenuOpen(v => !v)}><Menu size={22}/></button>}
           {mode === "admin" && <button className="mode-switch" onClick={() => { window.history.pushState({}, "", "/"); setMode("customer"); }}><Globe2 size={16} /> Portail client</button>}
           {mode === "admin" && session && <button className="mode-switch" onClick={handleSignOut}><LogOut size={15}/> Déconnexion</button>}
