@@ -955,13 +955,15 @@ export default function App() {
           <section className={`plans-section ${customerView !== "home" ? "hidden-customer-view" : ""}`} id="forfaits">
             <div className="section-heading"><div><div className="eyebrow">{t("forYou")}</div><h2>{t("chooseConnection")}</h2><p>{t("pricesFromCatalog")}</p></div><span className="no-price-note">{catalogLoading?t("planSyncLoading"):catalogError?t("catalogUnavailable") : t("planStatus")}</span></div>
             {catalogError ? <div className="panel error-panel">{catalogError} <button className="button button-outline" onClick={loadPlans}>{t("retry")}</button></div> : catalogLoading ? <div className="panel empty-table">{t("loadingPlans")}</div> : activePlans.length === 0 ? <div className="panel empty-table">{t("noActivePlans")}</div> : <div className="plan-grid">
-              {activePlans.map((plan)=><button key={plan.id} className={`plan-card ${selectedPlan===plan.id?"selected":""}`} onClick={()=>setSelectedPlan(plan.id)}>
-                {plan.code==="SKY-7D"&&<span className="popular-tag">{t("popular")}</span>}
-                <span className="plan-icon"><Clock3 size={21}/></span><strong>{plan.name}</strong><span className="plan-duration">{formatDuration(plan.duration_seconds)}</span><small className="field-help">{plan.max_devices} {t("devicesIncluded")}</small><p className={`plan-price ${plan.price==null?"pending":""}`}>{plan.price==null?t("waitingPrice"):money(Number(plan.price)*(1-(session?customerDiscount.percent:0)/100),plan.currency)}</p>{session&&customerDiscount.percent>0&&<small className="field-help">{t("discountIncluded")} {customerDiscount.percent}%</small>}<span className="plan-select">{selectedPlan===plan.id?<><Check size={14}/> {t("selected")}</> : t("choosePlan")}</span>
-              </button>)}
+              {activePlans.map((plan)=><div key={plan.id} className="plan-option">
+                <button type="button" aria-pressed={selectedPlan===plan.id} className={`plan-card ${selectedPlan===plan.id?"selected":""}`} onClick={()=>setSelectedPlan(plan.id)}>
+                  {plan.code==="SKY-7D"&&<span className="popular-tag">{t("popular")}</span>}
+                  <span className="plan-icon"><Clock3 size={21}/></span><strong>{plan.name}</strong><span className="plan-duration">{formatDuration(plan.duration_seconds)}</span><small className="field-help">{plan.max_devices} {t("devicesIncluded")}</small><p className={`plan-price ${plan.price==null?"pending":""}`}>{plan.price==null?t("waitingPrice"):money(Number(plan.price)*(1-(session?customerDiscount.percent:0)/100),plan.currency)}</p>{session&&customerDiscount.percent>0&&<small className="field-help">{t("discountIncluded")} {customerDiscount.percent}%</small>}<span className="plan-select">{selectedPlan===plan.id?<><Check size={14}/> {t("selected")}</> : t("choosePlan")}</span>
+                </button>
+                {selectedPlan===plan.id&&<button type="button" className="button button-primary plan-continue-button" aria-label={`Continuer avec ${plan.name}`} disabled={!chosenPlan||chosenPlan.price==null||Number(chosenPlan.price)<=0} onClick={startPurchase}>{t("continue")} <ArrowRight size={16}/></button>}
+              </div>)}
             </div>}
             <div className="device-support-note"><b>{t("deviceHelp")}</b> {t("deviceHelpText")}</div>
-            <div className="purchase-strip"><div className="purchase-icon"><Ticket size={22}/></div><div><b>{t("purchaseReady")}</b><span>{t("ticketAfterVerification")}</span></div><button className="button button-primary" disabled={!chosenPlan||chosenPlan.price==null||Number(chosenPlan.price)<=0} onClick={startPurchase}>{t("continue")} <ArrowRight size={16}/></button></div>
             {false && session&&<section className="my-records">
               <div className="section-heading"><div><div className="eyebrow">{t("clientPill")}</div><h2>Mes demandes et mes tickets</h2><p>Suivez les paiements et retrouvez vos tickets Skynet Wi-Fi.</p></div><button className="button button-outline" onClick={loadMyRecords}><RefreshCw size={14}/> Actualiser</button></div>
               <div className="my-record-grid">
