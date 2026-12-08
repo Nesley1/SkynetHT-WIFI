@@ -970,3 +970,15 @@ html[data-theme="dark"] .customer-notification-copy p{color:#bdcad5}
 html[data-theme="dark"] .customer-notification-item{border-color:#294155}
 html[data-theme="dark"] .customer-notification-item.is-unread{background:#1a3044}
 @media(max-width:640px){.notifications-panel{right:10px;top:7px;width:calc(100vw - 20px);max-height:68vh}.receipt-preview-paper{max-height:58vh;padding:18px 16px}.receipt-preview-actions{flex-direction:column}.whatsapp-float{right:12px;bottom:14px;padding:11px 13px}.native-app-shell .whatsapp-float{bottom:calc(82px + env(safe-area-inset-bottom))}}
+
+
+/* Keep the customer profile shortcut in its original leading position beside theme. */
+@media (max-width: 760px) {
+  .native-app-shell .topbar { padding-left: 10px; padding-right: 10px; }
+  .native-app-shell .topbar .brand { min-width: 0; flex: 1 1 auto; }
+  .native-app-shell .topbar .brand img { width: min(132px, 100%); }
+  .native-app-shell .topbar-right { flex: 0 0 auto; gap: 6px; }
+  .native-app-shell .topbar-right .customer-profile-button { display: grid !important; flex: 0 0 38px; order: 0; }
+  .native-app-shell .topbar-right .mobile-theme-toggle { flex: 0 0 38px; order: 1; }
+  .native-app-shell .topbar-right .customer-notifications-button { flex: 0 0 38px; order: 2; }
+}
