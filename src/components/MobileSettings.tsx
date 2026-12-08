@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { Capacitor } from "@capacitor/core";
 import { Preferences } from "@capacitor/preferences";
 import { BiometricAuth } from "@aparajita/capacitor-biometric-auth";
@@ -35,6 +36,7 @@ export default function MobileSettings({ userId, language, onLanguageChange, onN
   const [locked, setLocked] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [settingsSlot, setSettingsSlot] = useState<HTMLElement | null>(null);
   const native = Capacitor.isNativePlatform();
   const prefix = `skynet.mobile.${userId}.`;
   const t = (key: string) => translate(language, key);
@@ -94,6 +96,12 @@ export default function MobileSettings({ userId, language, onLanguageChange, onN
     await Preferences.set({ key: prefix + "theme", value });
     onNotice(t("settingsSaved"));
   };
+
+  useEffect(() => {
+    const toggle = () => { void saveTheme(theme === "dark" ? "light" : "dark"); };
+    window.addEventListener("skynet-toggle-theme", toggle);
+    return () => window.removeEventListener("skynet-toggle-theme", toggle);
+  }, [theme, userId]);
 
   const saveExpiryReminders = async (enabled: boolean) => {
     setExpiryRemindersEnabled(enabled);
@@ -198,21 +206,19 @@ export default function MobileSettings({ userId, language, onLanguageChange, onN
     finally { setBusy(false); }
   };
 
+  useEffect(() => {
+    setSettingsSlot(showSettings ? document.getElementById("mobile-settings-slot") : null);
+  }, [showSettings]);
+
   if (!native) return null;
 
   return <>
-    {showSettings && <section className="panel mobile-preferences">
+    {showSettings && settingsSlot && createPortal(<section className="panel mobile-preferences">
       <div className="mobile-preferences-heading"><div><h3>{t("appSettings")}</h3><p>Paramètres enregistrés sur cet appareil.</p></div></div>
       <div className="mobile-preference-row">
         <label htmlFor="mobile-language">{t("language")}</label>
         <select id="mobile-language" value={language} onChange={(event) => void saveLanguage(event.target.value as MobileLanguage)}>
           <option value="ht">Kreyòl ayisyen</option><option value="fr">Français</option><option value="en">English</option>
-        </select>
-      </div>
-      <div className="mobile-preference-row">
-        <label htmlFor="mobile-theme">{t("theme")}</label>
-        <select id="mobile-theme" value={theme} onChange={(event) => void saveTheme(event.target.value as "light" | "dark")}>
-          <option value="light">{t("light")}</option><option value="dark">{t("dark")}</option>
         </select>
       </div>
       <div className="mobile-security-block">
@@ -238,7 +244,7 @@ export default function MobileSettings({ userId, language, onLanguageChange, onN
         <button className="button button-outline" type="button" disabled={busy} onClick={() => void toggleBiometric()}>{t("enableBiometric")}</button>
       </div>
       {message && <p className="field-error">{message}</p>}
-    </section>}
+    </section>, settingsSlot)}
 
     {locked && <div className="mobile-lock-screen" role="dialog" aria-modal="true" aria-label={t("unlock")}>
       <div className="mobile-lock-card">
