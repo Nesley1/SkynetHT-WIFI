@@ -206,11 +206,11 @@ export default function MobileSettings({ userId, language, onLanguageChange, onN
     finally { setBusy(false); }
   };
 
-  if (!native) return null;
-
   useEffect(() => {
     setSettingsSlot(showSettings ? document.getElementById("mobile-settings-slot") : null);
   }, [showSettings]);
+
+  if (!native) return null;
 
   return <>
     {showSettings && settingsSlot && createPortal(<section className="panel mobile-preferences">
