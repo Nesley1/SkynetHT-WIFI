@@ -127,7 +127,7 @@ export default function App() {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [mobileLanguage, setMobileLanguage] = useState<MobileLanguage>("fr");
   const t = (key: string) => translate(mobileLanguage, key);
-  const [mode, setMode] = useState<"customer" | "admin">(() => window.location.pathname.replace(/\/$/, "") === "/admin" ? "admin" : "customer");
+  const [mode, setMode] = useState<"customer" | "admin">(() => import.meta.env.VITE_APP_MODE === "admin" || window.location.pathname.replace(/\/$/, "") === "/admin" ? "admin" : "customer");
   const [section, setSection] = useState<Section>("overview");
   const [plans, setPlans] = useState<Plan[]>([]);
   const [catalogLoading, setCatalogLoading] = useState(true);
