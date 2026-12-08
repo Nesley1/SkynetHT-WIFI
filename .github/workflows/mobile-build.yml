@@ -82,6 +82,81 @@ jobs:
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
+      - name: Build signed Android release APK
+        if: github.event_name != 'pull_request'
+        working-directory: android
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ] || [ -z "$ANDROID_KEYSTORE_PASSWORD" ] || [ -z "$ANDROID_KEY_ALIAS" ] || [ -z "$ANDROID_KEY_PASSWORD" ]; then
+            echo "::error::Android signing secrets are missing. Add all four repository Actions secrets before running a release build."
+            exit 1
+          fi
+
+          KEYSTORE_PATH="$RUNNER_TEMP/skynetht-release.keystore"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
+          test -s "$KEYSTORE_PATH"
+          keytool -list -keystore "$KEYSTORE_PATH" -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" >/dev/null
+
+          python3 - <<'PY'
+          from pathlib import Path
+
+          gradle_file = Path("app/build.gradle")
+          source = gradle_file.read_text()
+          if "signingConfigs {" not in source:
+              marker = "android {"
+              if marker not in source:
+                  raise SystemExit("Could not find android block in generated app/build.gradle")
+              signing = """android {
+              signingConfigs {
+                  release {
+                      storeFile file(System.getenv("ANDROID_KEYSTORE_PATH"))
+                      storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                      keyAlias System.getenv("ANDROID_KEY_ALIAS")
+                      keyPassword System.getenv("ANDROID_KEY_PASSWORD")
+                  }
+              }
+          """
+              source = source.replace(marker, signing, 1)
+          if "signingConfig signingConfigs.release" not in source:
+              build_types = source.find("buildTypes {")
+              release_block = source.find("release {", build_types)
+              if build_types < 0 or release_block < 0:
+                  raise SystemExit("Could not find release buildType in generated app/build.gradle")
+              insert_at = release_block + len("release {")
+              source = source[:insert_at] + "\n            signingConfig signingConfigs.release" + source[insert_at:]
+          gradle_file.write_text(source)
+          PY
+          export ANDROID_KEYSTORE_PATH="$KEYSTORE_PATH"
+          ./gradlew clean assembleRelease
+
+      - name: Verify release APK signature
+        if: github.event_name != 'pull_request'
+        working-directory: android
+        run: |
+          set -euo pipefail
+          APK="app/build/outputs/apk/release/app-release.apk"
+          test -s "$APK"
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          APKSIGNER="$(find "$SDK_ROOT/build-tools" -name apksigner -type f | sort -V | tail -n 1)"
+          test -n "$APKSIGNER"
+          "$APKSIGNER" verify --verbose --print-certs "$APK" | tee "$RUNNER_TEMP/apk-signature.txt"
+          grep -qi "c16303fc9b2dcb6dc5cb589d6425c7df6410884fb8e4651c3f09f25111e0f2a6" "$RUNNER_TEMP/apk-signature.txt"
+          echo "Verified: release APK is signed with the expected SkynetHT release certificate."
+          sha256sum "$APK"
+
+      - name: Upload signed Android release APK
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: skynet-ht-wifi-android-release-signed
+          path: android/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+          retention-days: 30
 
   android-admin:
     name: Android admin debug APK
