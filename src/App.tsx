@@ -110,13 +110,33 @@ async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   }
   return body as T;
 }
-function fileToBase64(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result || "").split(",")[1] || "");
-    reader.onerror = () => reject(new Error("Impossible de lire cette image."));
-    reader.readAsDataURL(file);
-  });
+async function fileToBase64(file: File): Promise<string> {
+  // Android WebView can expose gallery images as File objects that fail
+  // through FileReader. Prefer the File API buffer path, then fall back.
+  try {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    if (!bytes.length) throw new Error("Le fichier image est vide.");
+    let binary = "";
+    const chunkSize = 0x8000;
+    for (let offset = 0; offset < bytes.length; offset += chunkSize) {
+      binary += String.fromCharCode(...bytes.subarray(offset, offset + chunkSize));
+    }
+    return btoa(binary);
+  } catch (bufferError) {
+    try {
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ""));
+        reader.onerror = () => reject(new Error("FileReader failed"));
+        reader.readAsDataURL(file);
+      });
+      const base64 = dataUrl.split(",")[1] || "";
+      if (!base64) throw new Error("Empty image data");
+      return base64;
+    } catch {
+      throw new Error("Impossible de lire cette image sur cet appareil. Réessayez avec une image JPG, PNG ou WebP enregistrée dans la galerie.");
+    }
+  }
 }
 function Brand() {
   return <a href="/" className="brand" aria-label="Retour à l’accueil"><img src="/brand-skynet-wifi.svg" alt="Skynet HT WiFi" /></a>;
