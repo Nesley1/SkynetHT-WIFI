@@ -87,7 +87,9 @@ export async function scheduleTicketExpiryReminders(
   return { scheduled: notifications.length, permission: true };
 }
 
-export async function createPaymentReceipt(payment: ReceiptPayment, customerName: string, language: MobileLanguage) {
+export type PaymentReceiptFile = { blob: Blob; filename: string };
+
+export function createPaymentReceipt(payment: ReceiptPayment, customerName: string, language: MobileLanguage): PaymentReceiptFile {
   const copy = language === "ht"
     ? { title: "RESI PEMAN", business: "Skynet HT Wi-Fi", customer: "Kliyan", plan: "Pakè", date: "Dat", method: "Mwayen peman", reference: "Referans", amount: "Montan", status: "Estati", paid: "Konfime", pending: "An atant", rejected: "Refize", footer: "Mèsi paske ou chwazi Skynet HT Wi-Fi." }
     : language === "en"
@@ -139,13 +141,41 @@ export async function createPaymentReceipt(payment: ReceiptPayment, customerName
   pdf.text(copy.footer, 14, 190);
   const filename = `SkynetHT-recu-${payment.id.slice(0, 8)}.pdf`;
 
+  return { blob: pdf.output("blob"), filename };
+}
+
+export async function downloadPaymentReceipt(receipt: PaymentReceiptFile): Promise<{ uri?: string }> {
   if (!Capacitor.isNativePlatform()) {
-    pdf.save(filename);
+    const url = URL.createObjectURL(receipt.blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = receipt.filename;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    return {};
+  }
+  const dataUri = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ""));
+    reader.onerror = () => reject(new Error("Impossible de préparer le fichier PDF."));
+    reader.readAsDataURL(receipt.blob);
+  });
+  const saved = await Filesystem.writeFile({ path: receipt.filename, data: dataUri.split(",")[1], directory: Directory.Documents, recursive: true });
+  return { uri: saved.uri };
+}
+
+export async function sharePaymentReceipt(receipt: PaymentReceiptFile, uri?: string) {
+  if (Capacitor.isNativePlatform()) {
+    if (!uri) throw new Error("Téléchargez le reçu PDF avant de le partager.");
+    await Share.share({ title: "Reçu de paiement", text: "Skynet HT Wi-Fi · Reçu de paiement", url: uri, dialogTitle: "Partager le reçu PDF" });
     return;
   }
-  const dataUri = pdf.output("datauristring");
-  const base64 = dataUri.split(",")[1];
-  const saved = await Filesystem.writeFile({ path: filename, data: base64, directory: Directory.Documents, recursive: true });
-  await Share.share({ title: copy.title, text: `${copy.business} · ${status}`, url: saved.uri, dialogTitle: copy.title });
-  return { filename, uri: saved.uri };
+  const file = new File([receipt.blob], receipt.filename, { type: "application/pdf" });
+  if (navigator.share && navigator.canShare?.({ files: [file] })) {
+    await navigator.share({ title: "Reçu de paiement", files: [file] });
+    return;
+  }
+  throw new Error("Le partage de fichiers n’est pas pris en charge par ce navigateur.");
 }
