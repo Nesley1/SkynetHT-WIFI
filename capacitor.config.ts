@@ -1,8 +1,10 @@
 import type { CapacitorConfig } from "@capacitor/cli";
 
+const isAdminBuild = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.APP_FLAVOR === "admin";
+
 const config: CapacitorConfig = {
-  appId: "com.skynethwifi.app",
-  appName: "Skynet HT WiFi",
+  appId: isAdminBuild ? "com.skynethwifi.admin" : "com.skynethwifi.app",
+  appName: isAdminBuild ? "SkynetHT Admin" : "Skynet HT WiFi",
   webDir: "dist",
   android: {
     backgroundColor: "#071a2b",

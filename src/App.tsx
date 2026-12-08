@@ -127,14 +127,14 @@ export default function App() {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [mobileLanguage, setMobileLanguage] = useState<MobileLanguage>("fr");
   const t = (key: string) => translate(mobileLanguage, key);
-  const [mode, setMode] = useState<"customer" | "admin">(() => window.location.pathname.replace(/\/$/, "") === "/admin" ? "admin" : "customer");
+  const [mode, setMode] = useState<"customer" | "admin">(() => import.meta.env.VITE_APP_MODE === "admin" || window.location.pathname.replace(/\/$/, "") === "/admin" ? "admin" : "customer");
   const [section, setSection] = useState<Section>("overview");
   const [plans, setPlans] = useState<Plan[]>([]);
   const [catalogLoading, setCatalogLoading] = useState(true);
   const [catalogError, setCatalogError] = useState("");
   const [selectedPlan, setSelectedPlan] = useState("");
   const [authOpen, setAuthOpen] = useState(false);
-  const [authIntent, setAuthIntent] = useState<"customer" | "admin">("customer");
+  const [authIntent, setAuthIntent] = useState<"customer" | "admin">(() => import.meta.env.VITE_APP_MODE === "admin" ? "admin" : "customer");
   const [authMode, setAuthMode] = useState<"login" | "signup">("login");
   const [authEmail, setAuthEmail] = useState("");
   const [authPassword, setAuthPassword] = useState("");
@@ -227,11 +227,11 @@ export default function App() {
     };
     window.addEventListener("popstate", handleCustomerPopState);
     supabase.auth.getSession().then(({ data }) => {
-      if (alive) { setSession(data.session); if (Capacitor.isNativePlatform() && !data.session) { setAuthIntent("customer"); setAuthMode("login"); setAuthOpen(true); } }
+      if (alive) { setSession(data.session); if (Capacitor.isNativePlatform() && !data.session) { setAuthIntent(import.meta.env.VITE_APP_MODE === "admin" ? "admin" : "customer"); setAuthMode("login"); setAuthOpen(true); } }
     });
     const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
       setSession(nextSession);
-      if (!nextSession) { setProfile(null); setMode("customer"); }
+      if (!nextSession) { setProfile(null); if (import.meta.env.VITE_APP_MODE === "admin") { setMode("admin"); setAuthIntent("admin"); } else { setMode("customer"); setAuthIntent("customer"); } }
     });
     fetch(`${API_URL}/health`).then((r) => r.ok ? r.json() : Promise.reject()).then(() => alive && setApiHealth("online")).catch(() => alive && setApiHealth("offline"));
     return () => { alive = false; listener.subscription.unsubscribe(); window.removeEventListener("popstate", handleCustomerPopState); };
@@ -955,13 +955,15 @@ export default function App() {
           <section className={`plans-section ${customerView !== "home" ? "hidden-customer-view" : ""}`} id="forfaits">
             <div className="section-heading"><div><div className="eyebrow">{t("forYou")}</div><h2>{t("chooseConnection")}</h2><p>{t("pricesFromCatalog")}</p></div><span className="no-price-note">{catalogLoading?t("planSyncLoading"):catalogError?t("catalogUnavailable") : t("planStatus")}</span></div>
             {catalogError ? <div className="panel error-panel">{catalogError} <button className="button button-outline" onClick={loadPlans}>{t("retry")}</button></div> : catalogLoading ? <div className="panel empty-table">{t("loadingPlans")}</div> : activePlans.length === 0 ? <div className="panel empty-table">{t("noActivePlans")}</div> : <div className="plan-grid">
-              {activePlans.map((plan)=><button key={plan.id} className={`plan-card ${selectedPlan===plan.id?"selected":""}`} onClick={()=>setSelectedPlan(plan.id)}>
-                {plan.code==="SKY-7D"&&<span className="popular-tag">{t("popular")}</span>}
-                <span className="plan-icon"><Clock3 size={21}/></span><strong>{plan.name}</strong><span className="plan-duration">{formatDuration(plan.duration_seconds)}</span><small className="field-help">{plan.max_devices} {t("devicesIncluded")}</small><p className={`plan-price ${plan.price==null?"pending":""}`}>{plan.price==null?t("waitingPrice"):money(Number(plan.price)*(1-(session?customerDiscount.percent:0)/100),plan.currency)}</p>{session&&customerDiscount.percent>0&&<small className="field-help">{t("discountIncluded")} {customerDiscount.percent}%</small>}<span className="plan-select">{selectedPlan===plan.id?<><Check size={14}/> {t("selected")}</> : t("choosePlan")}</span>
-              </button>)}
+              {activePlans.map((plan)=><div key={plan.id} className="plan-option">
+                <button type="button" aria-pressed={selectedPlan===plan.id} className={`plan-card ${selectedPlan===plan.id?"selected":""}`} onClick={()=>setSelectedPlan(plan.id)}>
+                  {plan.code==="SKY-7D"&&<span className="popular-tag">{t("popular")}</span>}
+                  <span className="plan-icon"><Clock3 size={21}/></span><strong>{plan.name}</strong><span className="plan-duration">{formatDuration(plan.duration_seconds)}</span><small className="field-help">{plan.max_devices} {t("devicesIncluded")}</small><p className={`plan-price ${plan.price==null?"pending":""}`}>{plan.price==null?t("waitingPrice"):money(Number(plan.price)*(1-(session?customerDiscount.percent:0)/100),plan.currency)}</p>{session&&customerDiscount.percent>0&&<small className="field-help">{t("discountIncluded")} {customerDiscount.percent}%</small>}<span className="plan-select">{selectedPlan===plan.id?<><Check size={14}/> {t("selected")}</> : t("choosePlan")}</span>
+                </button>
+                {selectedPlan===plan.id&&<button type="button" className="button button-primary plan-continue-button" aria-label={`Continuer avec ${plan.name}`} disabled={!chosenPlan||chosenPlan.price==null||Number(chosenPlan.price)<=0} onClick={startPurchase}>{t("continue")} <ArrowRight size={16}/></button>}
+              </div>)}
             </div>}
             <div className="device-support-note"><b>{t("deviceHelp")}</b> {t("deviceHelpText")}</div>
-            <div className="purchase-strip"><div className="purchase-icon"><Ticket size={22}/></div><div><b>{t("purchaseReady")}</b><span>{t("ticketAfterVerification")}</span></div><button className="button button-primary" disabled={!chosenPlan||chosenPlan.price==null||Number(chosenPlan.price)<=0} onClick={startPurchase}>{t("continue")} <ArrowRight size={16}/></button></div>
             {false && session&&<section className="my-records">
               <div className="section-heading"><div><div className="eyebrow">{t("clientPill")}</div><h2>Mes demandes et mes tickets</h2><p>Suivez les paiements et retrouvez vos tickets Skynet Wi-Fi.</p></div><button className="button button-outline" onClick={loadMyRecords}><RefreshCw size={14}/> Actualiser</button></div>
               <div className="my-record-grid">
