@@ -922,3 +922,51 @@ html[data-theme="dark"] .native-notifications article{border-color:#294155}
 .mobile-theme-toggle svg{width:16px;height:16px}.mobile-theme-toggle svg:first-child{margin-right:-4px;color:#e5a33d}.mobile-theme-toggle svg:last-child{color:#45617a}
 html[data-theme="dark"] .mobile-theme-toggle{background:#142536;border-color:#355068;color:#e5edf5}
 .mobile-preferences{margin-top:20px}
+
+
+/* Customer notification inbox, PDF receipt preview and WhatsApp support */
+.customer-notifications-button{width:40px;height:40px;position:relative;border:1px solid #dce6ef;border-radius:50%;background:#fff;color:#1c4969;display:grid;place-items:center}
+.customer-notifications-button:hover{border-color:#1684dd;color:#1677c8;background:#f4faff}
+.notification-count{position:absolute;top:-4px;right:-5px;min-width:17px;height:17px;padding:0 4px;border-radius:20px;background:#e14c4c;color:#fff;font:700 10px/17px 'DM Sans',sans-serif;text-align:center;border:2px solid #fff}
+.notifications-backdrop{position:fixed;inset:65px 0 0;z-index:80;background:transparent}
+.notifications-panel{position:absolute;top:8px;right:18px;width:min(390px,calc(100vw - 28px));max-height:min(70vh,560px);display:flex;flex-direction:column;overflow:hidden;background:#fff;border:1px solid #dfe8ef;border-radius:16px;box-shadow:0 18px 55px #102a4330}
+.notifications-panel-heading{display:flex;align-items:center;justify-content:space-between;padding:16px 17px;border-bottom:1px solid #e8eef3}
+.notifications-panel-heading b{display:block;font:800 15px Manrope,sans-serif;color:#17324a}
+.notifications-panel-heading small{display:block;margin-top:3px;color:#7c8b99;font-size:11px}
+.notifications-empty{padding:25px 18px;text-align:center;color:#8291a0;font-size:13px}
+.notifications-list{overflow:auto;padding:4px 14px 12px}
+.customer-notification-item{display:flex;gap:11px;padding:13px 4px;border-bottom:1px solid #edf1f5}
+.customer-notification-item:last-child{border-bottom:0}
+.customer-notification-item.is-unread{background:#f5faff}
+.customer-notification-icon{flex:0 0 34px;width:34px;height:34px;border-radius:11px;background:#e8f3ff;color:#187cc4;display:grid;place-items:center}
+.customer-notification-copy{min-width:0;flex:1}
+.customer-notification-copy b{display:block;color:#19354d;font-size:12px}
+.customer-notification-copy p{margin:4px 0;color:#5f7181;font-size:12px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
+.customer-notification-copy small{display:block;color:#91a0ad;font-size:10px}
+.customer-notification-copy .inline-link{margin-top:6px;font-size:11px}
+.receipt-preview-modal .modal-card{width:min(720px,calc(100vw - 28px));max-width:720px}
+.receipt-preview-paper{max-height:min(66vh,680px);overflow:auto;padding:22px 24px;background:#fff;border:1px solid #dfe7ee;border-radius:10px;color:#17324a;box-shadow:0 3px 14px #102a4310}
+.receipt-preview-brand{display:flex;flex-direction:column;gap:5px;padding:0 0 18px;margin-bottom:10px;border-bottom:2px solid #173c59}
+.receipt-preview-brand b{font:800 19px Manrope,sans-serif;color:#173c59}
+.receipt-preview-brand span{font-size:10px;font-weight:800;letter-spacing:1.2px;color:#648096}
+.receipt-preview-row{display:flex;justify-content:space-between;gap:14px;padding:11px 0;border-bottom:1px solid #edf1f5;font-size:12px}
+.receipt-preview-row span{color:#7c8d9c;flex:0 0 42%}
+.receipt-preview-row b{text-align:right;overflow-wrap:anywhere;color:#19354d}
+.receipt-preview-total{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:18px;padding-top:16px;border-top:2px solid #dfe8ef}
+.receipt-preview-total span{font-size:13px;font-weight:700;color:#597184}
+.receipt-preview-total strong{font:800 19px Manrope,sans-serif;color:#1677c8}
+.receipt-preview-paper>p{margin:24px 0 2px;text-align:center;color:#8293a1;font-size:11px}
+.receipt-preview-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:13px}
+.receipt-preview-actions .button{display:inline-flex;align-items:center;justify-content:center;gap:8px;flex:1}
+.receipt-preview-actions .button:disabled{opacity:.45;cursor:not-allowed}
+.receipt-share-hint{display:block;margin-top:8px;color:#81909e;font-size:11px}
+.whatsapp-float{position:fixed;z-index:70;right:20px;bottom:22px;display:flex;align-items:center;gap:9px;padding:12px 16px;border-radius:999px;background:#20b85a;color:#fff;text-decoration:none;font-size:13px;font-weight:800;box-shadow:0 8px 24px #0b663b40}
+.whatsapp-float:hover{background:#15994a;color:#fff;transform:translateY(-1px)}
+.native-app-shell .whatsapp-float{bottom:calc(82px + env(safe-area-inset-bottom));right:14px}
+html[data-theme="dark"] .customer-notifications-button,html[data-theme="dark"] .notifications-panel{background:#142536;border-color:#355068;color:#e5edf5}
+html[data-theme="dark"] .notifications-panel-heading{border-color:#294155}
+html[data-theme="dark"] .notifications-panel-heading b,html[data-theme="dark"] .customer-notification-copy b{color:#e5edf5}
+html[data-theme="dark"] .customer-notification-copy p{color:#bdcad5}
+html[data-theme="dark"] .customer-notification-item{border-color:#294155}
+html[data-theme="dark"] .customer-notification-item.is-unread{background:#1a3044}
+@media(max-width:640px){.notifications-panel{right:10px;top:7px;width:calc(100vw - 20px);max-height:68vh}.receipt-preview-paper{max-height:58vh;padding:18px 16px}.receipt-preview-actions{flex-direction:column}.whatsapp-float{right:12px;bottom:14px;padding:11px 13px}.native-app-shell .whatsapp-float{bottom:calc(82px + env(safe-area-inset-bottom))}}

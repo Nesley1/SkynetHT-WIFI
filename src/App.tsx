@@ -3,7 +3,7 @@ import { Capacitor, type PluginListenerHandle } from "@capacitor/core";
 import { App as CapacitorApp } from "@capacitor/app";
 import MobileSettings from "./components/MobileSettings";
 import { translate, type MobileLanguage } from "./lib/mobile-i18n";
-import { createPaymentReceipt, scheduleTicketExpiryReminders } from "./lib/mobile-features";
+import { createPaymentReceipt, downloadPaymentReceipt, sharePaymentReceipt, scheduleTicketExpiryReminders, type PaymentReceiptFile } from "./lib/mobile-features";
 
 import type { Session } from "@supabase/supabase-js";
 import { supabase, isSupabaseConfigured } from "./lib/supabase";
@@ -11,11 +11,12 @@ import {
   ArrowLeft, ArrowRight, CalendarClock, Check, CheckCircle2, Clock3, Code, Copy,
   CreditCard, Download, Gauge, Globe2, LayoutDashboard, LockKeyhole,
   LogOut, Menu, Plus, Radio, RefreshCw, Search, Settings, ShieldCheck, Sun, Moon,
-  Signal, Ticket, Users, UserRound, ClipboardList, FileText, KeyRound, Wallet, Wifi, X, Zap, Ban, Printer, ImagePlus,
+  Signal, Ticket, Users, UserRound, Eye, ClipboardList, FileText, KeyRound, Wallet, Wifi, X, Zap, Ban, Printer, ImagePlus, Bell, MessageCircle, Share2,
 } from "lucide-react";
 
 const API_URL = (import.meta.env.VITE_API_URL || "https://skynetht-wifi-api.onrender.com").replace(/\/$/, "");
 const AUTH_REDIRECT_URL = "https://skynetht-wifi.vercel.app";
+const SUPPORT_WHATSAPP = String(import.meta.env.VITE_SUPPORT_WHATSAPP || "").replace(/\D/g, "");
 type Section = "overview" | "customers" | "tickets" | "payments" | "plans" | "promotion" | "benefits" | "reports" | "settings";
 type Plan = {
   id: string; code: string; name: string; duration_seconds: number; max_devices: number;
@@ -49,6 +50,8 @@ type Summary = {
 type ApiError = Error & { status?: number };
 type PromotionSettings = { id: string; title: string; description: string; active: boolean; imageUrl: string; imagePath?: string };
 type PublicPromotion = PromotionSettings;
+type CustomerNotification = { id: string; title: string; message: string; kind: "discount" | "announcement"; created_at: string; read_at: string | null };
+type ReceiptPreview = PaymentReceiptFile & { payment: Payment; customerName: string; downloaded: boolean; uri?: string };
 
 const sections: { id: Section; label: string; icon: typeof LayoutDashboard }[] = [
   { id: "overview", label: "Vue d’ensemble", icon: LayoutDashboard },
@@ -187,6 +190,11 @@ export default function App() {
   const [confirmNewPassword, setConfirmNewPassword] = useState("");
   const [customerDiscount, setCustomerDiscount] = useState({ percent: 0, source: "none" });
   const [customerNotices, setCustomerNotices] = useState<{id:string;reason:string;created_at:string}[]>([]);
+  const [customerNotifications, setCustomerNotifications] = useState<CustomerNotification[]>([]);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [receiptPreview, setReceiptPreview] = useState<ReceiptPreview | null>(null);
+  const [receiptDownloadBusy, setReceiptDownloadBusy] = useState(false);
+  const [receiptShareBusy, setReceiptShareBusy] = useState(false);
   const [profileNameDraft, setProfileNameDraft] = useState("");
   const [profilePhoneDraft, setProfilePhoneDraft] = useState("");
   const [globalDiscount, setGlobalDiscount] = useState("0");
@@ -307,6 +315,40 @@ export default function App() {
     return () => { alive = false; };
   }, []);
 
+  const loadCustomerNotifications = async () => {
+    if (!session) { setCustomerNotifications([]); return; }
+    const result = await api<{ notifications: CustomerNotification[] }>("/api/me/notifications");
+    setCustomerNotifications(result.notifications || []);
+  };
+
+  const markNotificationRead = async (id: string) => {
+    try {
+      await api(`/api/me/notifications/${id}`, { method: "PATCH" });
+      setCustomerNotifications((current) => current.map((item) => item.id === id ? { ...item, read_at: new Date().toISOString() } : item));
+    } catch (e) { fail((e as Error).message); }
+  };
+
+  const closeReceiptPreview = () => setReceiptPreview(null);
+
+  const downloadReceiptPreview = async () => {
+    if (!receiptPreview || receiptDownloadBusy) return;
+    setReceiptDownloadBusy(true);
+    try {
+      const saved = await downloadPaymentReceipt(receiptPreview);
+      setReceiptPreview((current) => current ? { ...current, downloaded: true, uri: saved.uri } : current);
+      notify("Le reçu PDF a été téléchargé. Vous pouvez maintenant le partager.");
+    } catch (e) { fail((e as Error).message); }
+    finally { setReceiptDownloadBusy(false); }
+  };
+
+  const shareReceiptPreview = async () => {
+    if (!receiptPreview?.downloaded || receiptShareBusy) return;
+    setReceiptShareBusy(true);
+    try { await sharePaymentReceipt(receiptPreview, receiptPreview.uri); }
+    catch (e) { fail((e as Error).message); }
+    finally { setReceiptShareBusy(false); }
+  };
+
   const loadMyRecords = async () => {
     if (!session) { setMyPayments([]); setMyTickets([]); return; }
     try {
@@ -319,6 +361,15 @@ export default function App() {
   useEffect(() => {
     if (mode === "customer" && session) loadMyRecords();
   }, [session?.access_token, mode, mobileLanguage]);
+
+  useEffect(() => {
+    if (!session || mode !== "customer") { setCustomerNotifications([]); return; }
+    let alive = true;
+    const refresh = () => { void loadCustomerNotifications().catch((e) => { if (alive) console.warn("Customer notifications could not be loaded:", e); }); };
+    refresh();
+    const interval = window.setInterval(refresh, 30_000);
+    return () => { alive = false; window.clearInterval(interval); };
+  }, [session?.access_token, mode]);
 
   useEffect(() => {
     const refreshExpiryReminders = () => {
@@ -827,11 +878,13 @@ export default function App() {
           {mode === "customer" && canOpenAdminDashboard && <button className="mode-switch" onClick={openAdminDashboard}><LayoutDashboard size={16} /> Dashboard</button>}
           {mode === "customer" && <button className="customer-profile-button" aria-label="Mon compte" title="Mon compte" onClick={() => session ? goCustomerView("account") : openAuth("customer")}><UserRound size={19}/></button>}
           {mode === "customer" && Capacitor.isNativePlatform() && <button className="mobile-theme-toggle" type="button" aria-label="Changer le thème" title="Changer le thème" onClick={() => window.dispatchEvent(new CustomEvent("skynet-toggle-theme"))}><Sun size={18}/><Moon size={18}/></button>}
+          {mode === "customer" && session && <button className="customer-notifications-button" type="button" aria-label="Notifications" title="Notifications" aria-expanded={notificationsOpen} onClick={() => { setNotificationsOpen((value) => !value); void loadCustomerNotifications().catch((e) => fail((e as Error).message)); }}><Bell size={19}/>{customerNotifications.some((item) => !item.read_at) && <span className="notification-count">{customerNotifications.filter((item) => !item.read_at).length > 9 ? "9+" : customerNotifications.filter((item) => !item.read_at).length}</span>}</button>}
           {mode === "customer" && session && <button className="customer-menu-button" aria-label="Ouvrir le menu" aria-expanded={customerMenuOpen} onClick={() => setCustomerMenuOpen(v => !v)}><Menu size={22}/></button>}
           {mode === "admin" && <button className="mode-switch" onClick={() => { window.history.pushState({}, "", "/"); setMode("customer"); }}><Globe2 size={16} /> Portail client</button>}
           {mode === "admin" && session && <button className="mode-switch" onClick={handleSignOut}><LogOut size={15}/> Déconnexion</button>}
         </div>
       </header>
+      {mode === "customer" && notificationsOpen && session && <div className="notifications-backdrop" onClick={() => setNotificationsOpen(false)}><section className="notifications-panel" role="dialog" aria-label="Notifications" onClick={(e) => e.stopPropagation()}><div className="notifications-panel-heading"><div><b>Notifications</b><small>{customerNotifications.filter((item) => !item.read_at).length} non lue(s)</small></div><button type="button" className="icon-button" aria-label="Fermer" onClick={() => setNotificationsOpen(false)}><X size={17}/></button></div>{customerNotifications.length === 0 ? <p className="notifications-empty">Vous n’avez pas encore de notification.</p> : <div className="notifications-list">{customerNotifications.map((item) => <article className={`customer-notification-item ${item.read_at ? "is-read" : "is-unread"}`} key={item.id}><div className="customer-notification-icon">{item.kind === "discount" ? <Zap size={16}/> : <MessageCircle size={16}/>}</div><div className="customer-notification-copy"><b>{item.title}</b><p>{item.message}</p><small>{date(item.created_at)}</small>{!item.read_at && <button type="button" className="inline-link" onClick={() => void markNotificationRead(item.id)}>Marquer comme lue</button>}</div></article>)}</div>}</section></div>}
       {mode === "customer" && customerMenuOpen && session && <div className="customer-menu-backdrop" onClick={() => setCustomerMenuOpen(false)}><nav className="customer-menu-panel" aria-label="Menu client" onClick={e => e.stopPropagation()}><button onClick={() => goCustomerView("account")}><UserRound size={18}/> Mon compte</button><button onClick={() => goCustomerView("tickets")}><ClipboardList size={18}/> Mes tickets</button><button onClick={() => goCustomerView("requests")}><FileText size={18}/> Mes demandes</button></nav></div>}
 
       {mode === "customer" ? (
@@ -898,7 +951,7 @@ export default function App() {
             <div className="customer-account-actions"><button className="button button-outline" onClick={handleSignOut}><LogOut size={16}/> {t("signOut")}</button></div>
           </section>}
           {session && customerView === "tickets" && <section className="customer-records-page"><div className="customer-view-heading"><button className="customer-back-button" onClick={returnCustomerPage}><ArrowLeft size={16}/> Retour</button><div className="eyebrow">{t("clientPill")}</div><h2>{t("myTickets")}</h2><p>{t("ticketIntro")}</p><button className="button button-outline" onClick={loadMyRecords}><RefreshCw size={14}/> Actualiser</button></div><div className="panel table-panel"><div className="panel-heading"><div><h3>{t("wifiTickets")}</h3><p>{t("connectionCodes")}</p></div></div>{myTickets.length===0?<div className="empty-table"><Ticket/><span>{t("noTickets")}</span></div>:<div className="my-record-list">{myTickets.map(t=><div className="my-record-row ticket-record" key={t.id}><div><b>{t.router_username||"Code en préparation"}</b><small>{t.wifi_plans?.name||"Forfait Wi-Fi"} · {date(t.issued_at)}</small></div><Status value={t.status} language={mobileLanguage}/></div>)}</div>}<p className="field-help">{t("routerNotReady")}</p></div></section>}
-          {session && customerView === "requests" && <section className="customer-records-page"><div className="customer-view-heading"><button className="customer-back-button" onClick={returnCustomerPage}><ArrowLeft size={16}/> Retour</button><div className="eyebrow">{t("clientPill")}</div><h2>{t("myRequests")}</h2><p>{t("requestIntro")}</p><button className="button button-outline" onClick={loadMyRecords}><RefreshCw size={14}/> Actualiser</button></div><div className="panel table-panel"><div className="panel-heading"><div><h3>{t("requestHistory")}</h3><p>{t("associatedPayments")}</p></div></div>{myPayments.length===0?<div className="empty-table"><CreditCard/><span>{t("noRequests")}</span></div>:<div className="my-record-list">{myPayments.map(p=><div className="my-record-row" key={p.id}><div><b>{p.wifi_plans?.name||"Forfait Wi-Fi"}</b><small>{date(p.created_at)} · {paymentLabel(p.payment_method,p.provider_payload?.provider)}</small></div><strong>{money(Number(p.amount),p.currency)}</strong><Status value={p.status} language={mobileLanguage}/>{p.status==="confirmed"&&<button className="button button-outline receipt-action" type="button" onClick={()=>void createPaymentReceipt(p,profile?.full_name||profile?.email||"Client",mobileLanguage).then(()=>notify(t("receiptReady"))).catch((receiptError)=>fail((receiptError as Error).message))}>{t("receipt")}</button>}</div>)}</div>}</div></section>}
+          {session && customerView === "requests" && <section className="customer-records-page"><div className="customer-view-heading"><button className="customer-back-button" onClick={returnCustomerPage}><ArrowLeft size={16}/> Retour</button><div className="eyebrow">{t("clientPill")}</div><h2>{t("myRequests")}</h2><p>{t("requestIntro")}</p><button className="button button-outline" onClick={loadMyRecords}><RefreshCw size={14}/> Actualiser</button></div><div className="panel table-panel"><div className="panel-heading"><div><h3>{t("requestHistory")}</h3><p>{t("associatedPayments")}</p></div></div>{myPayments.length===0?<div className="empty-table"><CreditCard/><span>{t("noRequests")}</span></div>:<div className="my-record-list">{myPayments.map(p=><div className="my-record-row" key={p.id}><div><b>{p.wifi_plans?.name||"Forfait Wi-Fi"}</b><small>{date(p.created_at)} · {paymentLabel(p.payment_method,p.provider_payload?.provider)}</small></div><strong>{money(Number(p.amount),p.currency)}</strong><Status value={p.status} language={mobileLanguage}/>{p.status==="confirmed"&&<button className="button button-outline receipt-action" type="button" onClick={()=>{try{const customerName=profile?.full_name||profile?.email||"Client";const receipt=createPaymentReceipt(p,customerName,mobileLanguage);setReceiptPreview({...receipt,payment:p,customerName,downloaded:false});}catch(receiptError){fail((receiptError as Error).message);}}}><Eye size={14}/> Voir le reçu</button>}</div>)}</div>}</div></section>}
           <section className={`plans-section ${customerView !== "home" ? "hidden-customer-view" : ""}`} id="forfaits">
             <div className="section-heading"><div><div className="eyebrow">{t("forYou")}</div><h2>{t("chooseConnection")}</h2><p>{t("pricesFromCatalog")}</p></div><span className="no-price-note">{catalogLoading?t("planSyncLoading"):catalogError?t("catalogUnavailable") : t("planStatus")}</span></div>
             {catalogError ? <div className="panel error-panel">{catalogError} <button className="button button-outline" onClick={loadPlans}>{t("retry")}</button></div> : catalogLoading ? <div className="panel empty-table">{t("loadingPlans")}</div> : activePlans.length === 0 ? <div className="panel empty-table">{t("noActivePlans")}</div> : <div className="plan-grid">
@@ -1057,6 +1110,8 @@ export default function App() {
         <button className="button button-primary full-button" disabled={busy||(paymentMethod.startsWith("tranzak_")&&!paymentOptions.tranzak.enabled)||(paymentMethod==="manual_moncash"&&!paymentOptions.manual.moncash.enabled)||(paymentMethod==="manual_natcash"&&!paymentOptions.manual.natcash.enabled)}>{busy?t("processing"):paymentMethod.startsWith("manual_")?t("sendProof"):t("continueTranzak")} <ArrowRight size={16}/></button>
       </form></Modal>}
       {issuedCode&&<Modal title="Ticket créé" onClose={()=>setIssuedCode("")}><p className="modal-lead">Copiez et conservez ce code. Il ne sera pas réaffiché après fermeture.</p><div className="issued-code">{issuedCode}</div><button className="button button-primary full-button" onClick={()=>navigator.clipboard?.writeText(issuedCode).then(()=>notify("Code copié."))}>Copier le code</button></Modal>}
+      {receiptPreview && <Modal title="Aperçu du reçu" onClose={closeReceiptPreview} className="receipt-preview-modal"><div className="receipt-preview-paper"><div className="receipt-preview-brand"><b>Skynet HT Wi-Fi</b><span>REÇU DE PAIEMENT</span></div><div className="receipt-preview-row"><span>Client</span><b>{receiptPreview.customerName}</b></div><div className="receipt-preview-row"><span>Forfait</span><b>{receiptPreview.payment.wifi_plans?.name||receiptPreview.payment.wifi_plans?.code||"Wi-Fi"}</b></div><div className="receipt-preview-row"><span>Date</span><b>{date(receiptPreview.payment.created_at)}</b></div><div className="receipt-preview-row"><span>Mode de paiement</span><b>{paymentLabel(receiptPreview.payment.payment_method,receiptPreview.payment.provider_payload?.provider,mobileLanguage)}</b></div><div className="receipt-preview-row"><span>Référence</span><b>{receiptPreview.payment.payment_reference||receiptPreview.payment.provider_reference||receiptPreview.payment.manual_transaction_id||receiptPreview.payment.id}</b></div><div className="receipt-preview-row"><span>Statut</span><b>{statusLabel(receiptPreview.payment.status,mobileLanguage)}</b></div><div className="receipt-preview-total"><span>Montant payé</span><strong>{money(Number(receiptPreview.payment.amount),receiptPreview.payment.currency)}</strong></div><p>Merci d’avoir choisi Skynet HT Wi-Fi.</p></div><div className="receipt-preview-actions"><button className="button button-primary" type="button" disabled={receiptDownloadBusy} onClick={()=>void downloadReceiptPreview()}><Download size={15}/>{receiptDownloadBusy?"Téléchargement…":"Télécharger le PDF"}</button><button className="button button-outline" type="button" disabled={!receiptPreview.downloaded||receiptShareBusy} onClick={()=>void shareReceiptPreview()}><Share2 size={15}/>{receiptShareBusy?"Préparation…":"Partager le reçu"}</button></div>{!receiptPreview.downloaded&&<small className="receipt-share-hint">Téléchargez d’abord le PDF pour activer le partage.</small>}</Modal>}
+      {mode === "customer" && SUPPORT_WHATSAPP.length >= 10 && SUPPORT_WHATSAPP.length <= 15 && <a className="whatsapp-float" href={`https://wa.me/${SUPPORT_WHATSAPP}?text=${encodeURIComponent("Bonjour, j’ai besoin d’assistance sur Skynet HT Wi-Fi.")}`} target="_blank" rel="noreferrer" aria-label="Contacter le support WhatsApp" title="Support WhatsApp"><MessageCircle size={25}/><span>Support</span></a>}
       {notice&&<Toast message={notice} onClose={()=>setNotice("")}/>}
       {error&&<div className="toast error-toast"><X size={17}/>{error}<button onClick={()=>setError("")}><X size={15}/></button></div>}
     </div>
