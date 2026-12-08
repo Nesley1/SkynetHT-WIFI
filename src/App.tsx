@@ -134,7 +134,7 @@ export default function App() {
   const [catalogError, setCatalogError] = useState("");
   const [selectedPlan, setSelectedPlan] = useState("");
   const [authOpen, setAuthOpen] = useState(false);
-  const [authIntent, setAuthIntent] = useState<"customer" | "admin">("customer");
+  const [authIntent, setAuthIntent] = useState<"customer" | "admin">(() => import.meta.env.VITE_APP_MODE === "admin" ? "admin" : "customer");
   const [authMode, setAuthMode] = useState<"login" | "signup">("login");
   const [authEmail, setAuthEmail] = useState("");
   const [authPassword, setAuthPassword] = useState("");
@@ -227,11 +227,11 @@ export default function App() {
     };
     window.addEventListener("popstate", handleCustomerPopState);
     supabase.auth.getSession().then(({ data }) => {
-      if (alive) { setSession(data.session); if (Capacitor.isNativePlatform() && !data.session) { setAuthIntent("customer"); setAuthMode("login"); setAuthOpen(true); } }
+      if (alive) { setSession(data.session); if (Capacitor.isNativePlatform() && !data.session) { setAuthIntent(import.meta.env.VITE_APP_MODE === "admin" ? "admin" : "customer"); setAuthMode("login"); setAuthOpen(true); } }
     });
     const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
       setSession(nextSession);
-      if (!nextSession) { setProfile(null); setMode("customer"); }
+      if (!nextSession) { setProfile(null); if (import.meta.env.VITE_APP_MODE === "admin") { setMode("admin"); setAuthIntent("admin"); } else { setMode("customer"); setAuthIntent("customer"); } }
     });
     fetch(`${API_URL}/health`).then((r) => r.ok ? r.json() : Promise.reject()).then(() => alive && setApiHealth("online")).catch(() => alive && setApiHealth("offline"));
     return () => { alive = false; listener.subscription.unsubscribe(); window.removeEventListener("popstate", handleCustomerPopState); };
