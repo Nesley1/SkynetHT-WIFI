@@ -982,3 +982,155 @@ html[data-theme="dark"] .customer-notification-item.is-unread{background:#1a3044
   .native-app-shell .topbar-right .mobile-theme-toggle { flex: 0 0 38px; order: 1; }
   .native-app-shell .topbar-right .customer-notifications-button { flex: 0 0 38px; order: 2; }
 }
+
+
+/* Balanced customer Wi-Fi plan cards across web and native app. */
+.customer-page .plans-section .plan-grid {
+  width: 100%;
+  max-width: 1120px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 18px;
+}
+.customer-page .plans-section .plan-option {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+}
+.customer-page .plans-section .plan-card {
+  width: 100%;
+  min-width: 0;
+  min-height: 232px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 22px 20px 18px;
+  border: 1px solid #e2eaf1;
+  border-radius: 16px;
+  background: linear-gradient(180deg, #ffffff 0%, #fafdff 100%);
+  box-shadow: 0 5px 18px rgba(20, 55, 85, .055);
+  text-align: left;
+}
+.customer-page .plans-section .plan-card:hover {
+  border-color: #9bcdf0;
+  box-shadow: 0 10px 25px rgba(20, 100, 160, .10);
+  transform: translateY(-2px);
+}
+.customer-page .plans-section .plan-card.selected {
+  border: 2px solid #1687dc;
+  padding: 21px 19px 17px;
+  background: linear-gradient(180deg, #f4faff 0%, #ffffff 100%);
+  box-shadow: 0 9px 26px rgba(22, 135, 220, .13);
+}
+.customer-page .plans-section .plan-card .plan-icon {
+  flex: 0 0 42px;
+  width: 42px;
+  height: 42px;
+  margin: 0 0 17px;
+  border-radius: 13px;
+}
+.customer-page .plans-section .plan-card > strong {
+  width: 100%;
+  min-height: 24px;
+  color: #18344c;
+  font-size: 17px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.customer-page .plans-section .plan-card .plan-duration {
+  margin-top: 5px;
+  font-size: 12px;
+}
+.customer-page .plans-section .plan-card .field-help {
+  margin: 8px 0 0;
+  font-size: 10px;
+}
+.customer-page .plans-section .plan-card .plan-price {
+  margin: 16px 0 12px;
+  font-size: clamp(18px, 1.5vw, 22px);
+  line-height: 1.2;
+  letter-spacing: -.45px;
+}
+.customer-page .plans-section .plan-card .plan-select {
+  margin-top: auto;
+  padding-top: 12px;
+  font-size: 11px;
+}
+.customer-page .plans-section .plan-continue-button {
+  min-height: 44px;
+  border-radius: 11px;
+  box-shadow: 0 5px 14px rgba(15, 111, 190, .13);
+}
+.customer-page .plans-section .plan-option:nth-child(3n + 1):last-child {
+  grid-column: 2;
+}
+@media (max-width: 1050px) {
+  .customer-page .plans-section .plan-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+  }
+  .customer-page .plans-section .plan-option:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+    width: min(100%, calc(50% - 7px));
+    justify-self: center;
+  }
+}
+@media (max-width: 760px) {
+  .customer-page .plans-section .plan-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .customer-page .plans-section .plan-card {
+    min-height: 214px;
+    padding: 16px 14px 14px;
+    border-radius: 14px;
+  }
+  .customer-page .plans-section .plan-card.selected {
+    padding: 15px 13px 13px;
+  }
+  .customer-page .plans-section .plan-card .plan-icon {
+    width: 36px;
+    height: 36px;
+    flex-basis: 36px;
+    margin-bottom: 13px;
+  }
+  .customer-page .plans-section .plan-card > strong {
+    font-size: 14px;
+  }
+  .customer-page .plans-section .plan-card .plan-price {
+    font-size: 17px;
+    margin: 13px 0 9px;
+  }
+  .customer-page .plans-section .plan-option:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+    width: min(100%, calc(50% - 6px));
+    justify-self: center;
+  }
+  .native-app-shell .plans-section .plan-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .native-app-shell .plans-section .plan-option:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+    width: min(100%, calc(50% - 6px));
+    justify-self: center;
+  }
+}
+@media (max-width: 360px) {
+  .customer-page .plans-section .plan-grid,
+  .native-app-shell .plans-section .plan-grid {
+    gap: 8px;
+  }
+  .customer-page .plans-section .plan-card {
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+  .customer-page .plans-section .plan-card > strong {
+    font-size: 13px;
+  }
+}
