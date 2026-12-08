@@ -160,10 +160,7 @@ jobs:
           APK="android/app/build/outputs/apk/release/app-release.apk"
           test -s "$APK"
           TAG="android-v${GITHUB_RUN_NUMBER}-r${GITHUB_RUN_ATTEMPT}"
-          gh release create "$TAG" "$APK#SkynetHT-WiFi.apk" \\
-            --title "Skynet HT WiFi Android v${GITHUB_RUN_NUMBER}" \\
-            --notes "Official signed Android customer app. Package ID: com.skynethwifi.app. This release passed Android APK signature verification." \\
-            --latest
+          gh release create "$TAG" "$APK#SkynetHT-WiFi.apk" --title "Skynet HT WiFi Android v${GITHUB_RUN_NUMBER}" --notes "Official signed Android customer app. Package ID: com.skynethwifi.app. This release passed Android APK signature verification." --latest
 
       - name: Upload signed Android release APK
         if: github.event_name != 'pull_request'
