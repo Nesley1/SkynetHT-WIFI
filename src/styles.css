@@ -1134,3 +1134,12 @@ html[data-theme="dark"] .customer-notification-item.is-unread{background:#1a3044
     font-size: 13px;
   }
 }
+
+/* Customer-facing Android APK download call-to-action */
+.button-download-app{background:linear-gradient(110deg,#12a875,#07966d);color:#fff;border:1px solid #42d6a0;padding:8px 15px 8px 9px;gap:10px;box-shadow:0 8px 20px #07966d45;text-align:left;min-height:48px}
+.button-download-app:hover{background:linear-gradient(110deg,#0cbd82,#07875f);transform:translateY(-2px);box-shadow:0 11px 24px #07966d5c}
+.download-app-icon{width:32px;height:32px;flex:0 0 32px;border-radius:8px;background:#ffffff24;display:grid;place-items:center}
+.download-app-copy{display:flex;flex-direction:column;gap:2px;line-height:1.15}
+.download-app-copy strong{font-size:11px;font-weight:800;white-space:nowrap}
+.download-app-copy small{font-size:9px;font-weight:600;color:#d7fff0;letter-spacing:.4px}
+@media(max-width:390px){.button-download-app{padding-right:11px;gap:7px}.download-app-copy strong{font-size:10px}}
