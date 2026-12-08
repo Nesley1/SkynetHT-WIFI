@@ -148,6 +148,23 @@ async function recordAdminAction(user, action, entityType, entityId = null, deta
   if (error) throw error;
 }
 
+async function createCustomerNotifications(userIds, { title, message, kind }) {
+  const ids = [...new Set((userIds || []).filter((id) => typeof id === "string" && id))];
+  if (!ids.length) return;
+  const rows = ids.map((user_id) => ({ user_id, title, message, kind }));
+  for (let offset = 0; offset < rows.length; offset += 500) {
+    const { error } = await supabase.from("customer_notifications").insert(rows.slice(offset, offset + 500));
+    if (error) throw error;
+  }
+}
+
+async function notifyAllCustomers({ title, message, kind }, { excludeUsers = [] } = {}) {
+  const { data, error } = await supabase.from("profiles").select("id").neq("role", "admin");
+  if (error) throw error;
+  const excluded = new Set(excludeUsers);
+  await createCustomerNotifications((data || []).map((profile) => profile.id).filter((id) => !excluded.has(id)), { title, message, kind });
+}
+
 async function finalizeTranzakPayment(payment, providerPayment) {
   const transactionId = String(providerPayment?.transaction_id || "");
   const reference = String(providerPayment?.reference || "");
@@ -459,6 +476,26 @@ const server = createServer(async (req, res) => {
       return;
     }
 
+    if (req.method === "GET" && url.pathname === "/api/me/notifications") {
+      const user = await requireUser(req, res, origin); if (!user) return;
+      const { data, error } = await supabase.from("customer_notifications")
+        .select("id,title,message,kind,created_at,read_at")
+        .eq("user_id", user.id).order("created_at", { ascending: false }).limit(50);
+      if (error) throw error;
+      send(res, 200, { notifications: data || [] }, origin); return;
+    }
+    if (req.method === "PATCH" && url.pathname.startsWith("/api/me/notifications/")) {
+      const user = await requireUser(req, res, origin); if (!user) return;
+      const id = url.pathname.slice("/api/me/notifications/".length);
+      if (!/^[0-9a-f-]{36}$/i.test(id)) { send(res, 400, { error: "INVALID_NOTIFICATION_ID" }, origin); return; }
+      const { data, error } = await supabase.from("customer_notifications")
+        .update({ read_at: new Date().toISOString() }).eq("id", id).eq("user_id", user.id)
+        .select("id,read_at").maybeSingle();
+      if (error) throw error;
+      if (!data) { send(res, 404, { error: "NOTIFICATION_NOT_FOUND" }, origin); return; }
+      send(res, 200, { notification: data }, origin); return;
+    }
+
     if (req.method === "GET" && url.pathname === "/api/my/records") {
       const user = await requireUser(req, res, origin);
       if (!user) return;
@@ -728,20 +765,47 @@ const server = createServer(async (req, res) => {
       const user = await requireUser(req,res,origin,true); if (!user) return; const body=await readBody(req); const percent=Number(body.percent||0);
       if (!Number.isFinite(percent)||percent<0||percent>=100) { send(res,400,{error:"INVALID_DISCOUNT"},origin); return; }
       const {error}=await supabase.from("system_settings").upsert({key:"global_customer_discount",value:{percent},updated_by:user.id,updated_at:new Date().toISOString()},{onConflict:"key"}); if(error) throw error;
-       await recordAdminAction(user, "global_discount_updated", "system_setting", "global_customer_discount", { percent }); send(res,200,{percent},origin); return;
+       await recordAdminAction(user, "global_discount_updated", "system_setting", "global_customer_discount", { percent });
+      if (percent > 0) {
+        const { data: individual, error: individualError } = await supabase.from("customer_discounts").select("user_id").eq("enabled", true);
+        if (individualError) throw individualError;
+        await notifyAllCustomers({
+          title: "Rabais disponible",
+          message: `Vous bénéficiez maintenant d’un rabais de ${percent}% sur votre forfait Wi-Fi.`,
+          kind: "discount",
+        }, { excludeUsers: (individual || []).map((row) => row.user_id) });
+      }
+      send(res,200,{percent},origin); return;
     }
     if (req.method === "PUT" && url.pathname === "/api/admin/customer-benefits/individual-discount") {
       const user=await requireUser(req,res,origin,true); if(!user)return; const body=await readBody(req); const percent=Number(body.percent);
       if(!/^[0-9a-f-]{36}$/i.test(body.userId||"")||!Number.isFinite(percent)||percent<0||percent>100){send(res,400,{error:"INVALID_INDIVIDUAL_DISCOUNT"},origin);return;}
       const result=percent===0?await supabase.from("customer_discounts").delete().eq("user_id",body.userId):await supabase.from("customer_discounts").upsert({user_id:body.userId,percent,enabled:true,updated_by:user.id,updated_at:new Date().toISOString()},{onConflict:"user_id"});
       if(result.error)throw result.error;
-       await recordAdminAction(user, percent===0?"individual_discount_removed":"individual_discount_updated", "customer_discount", body.userId, { percent }); send(res,200,{userId:body.userId,percent},origin); return;
+       await recordAdminAction(user, percent===0?"individual_discount_removed":"individual_discount_updated", "customer_discount", body.userId, { percent });
+      if (percent > 0) await createCustomerNotifications([body.userId], {
+        title: "Votre rabais est activé",
+        message: `Un rabais de ${percent}% vous a été accordé sur votre forfait Wi-Fi.`,
+        kind: "discount",
+      });
+      send(res,200,{userId:body.userId,percent},origin); return;
     }
     if (req.method === "POST" && url.pathname === "/api/admin/service-notices") {
       const user=await requireUser(req,res,origin,true); if(!user)return; const body=await readBody(req);
       if(!["global","individual"].includes(body.scope)||typeof body.reason!=="string"||body.reason.trim().length<3||body.reason.trim().length>1000||(body.scope==="individual"&&!/^[0-9a-f-]{36}$/i.test(body.userId||""))){send(res,400,{error:"INVALID_SERVICE_NOTICE"},origin);return;}
       const {data,error}=await supabase.from("service_notices").insert({scope:body.scope,user_id:body.scope==="individual"?body.userId:null,reason:body.reason.trim(),created_by:user.id}).select("id,scope,user_id,reason,active,created_at").single(); if(error)throw error;
-       await recordAdminAction(user, "service_notice_created", "service_notice", data.id, { scope: data.scope, userId: data.user_id }); send(res,201,{notice:data},origin); return;
+       await recordAdminAction(user, "service_notice_created", "service_notice", data.id, { scope: data.scope, userId: data.user_id });
+       if (data.scope === "global") await notifyAllCustomers({
+         title: "Nouvelle annonce Skynet Wi-Fi",
+         message: data.reason,
+         kind: "announcement",
+       });
+       else await createCustomerNotifications([data.user_id], {
+         title: "Information importante",
+         message: data.reason,
+         kind: "announcement",
+       });
+       send(res,201,{notice:data},origin); return;
     }
     if (req.method === "PATCH" && url.pathname.startsWith("/api/admin/service-notices/")) {
       const user=await requireUser(req,res,origin,true); if(!user)return; const id=url.pathname.slice("/api/admin/service-notices/".length); const body=await readBody(req);
