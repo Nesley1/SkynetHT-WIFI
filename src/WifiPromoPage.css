@@ -1,0 +1,28 @@
+.wifi-promo-page{min-height:100svh;position:relative;overflow:hidden;display:grid;place-items:center;padding:28px 18px;background:radial-gradient(ellipse at 50% 0%,#173c52 0%,#0b2438 42%,#061522 100%);color:#f5fbff;font-family:'DM Sans',sans-serif}
+.wifi-promo-glow{position:absolute;width:340px;height:340px;border-radius:50%;filter:blur(90px);opacity:.22;pointer-events:none}
+.wifi-promo-glow-one{background:#11b981;top:-190px;left:-110px}
+.wifi-promo-glow-two{background:#2385c6;bottom:-220px;right:-100px}
+.wifi-promo-card{position:relative;width:min(100%,490px);padding:30px 27px 25px;border:1px solid #ffffff1c;border-radius:27px;background:linear-gradient(155deg,#102e43f2,#0a1d2cf5);box-shadow:0 28px 90px #0006;text-align:center}
+.wifi-promo-brand{display:inline-flex;justify-content:center;margin:0 auto 27px}
+.wifi-promo-brand img{display:block;width:174px;height:auto;max-height:55px;object-fit:contain}
+.wifi-promo-mark{width:58px;height:58px;margin:0 auto 17px;border-radius:18px;display:grid;place-items:center;color:#a5f3d0;background:linear-gradient(145deg,#0eaa78,#087a62);box-shadow:0 10px 28px #08a87545}
+.wifi-promo-eyebrow{margin:0 0 11px;color:#83e6bf;font-size:10px;font-weight:800;letter-spacing:2px}
+.wifi-promo-card h1{margin:0;color:#fff;font-family:Manrope,'DM Sans',sans-serif;font-size:clamp(27px,7vw,36px);font-weight:800;line-height:1.16;letter-spacing:-1.3px}
+.wifi-promo-card h1 span{color:#8be6c2}
+.wifi-promo-description{max-width:360px;margin:15px auto 25px;color:#c0d0dc;font-size:14px;line-height:1.65}
+.wifi-promo-actions{display:grid;gap:12px;text-align:left}
+.wifi-promo-action{min-height:76px;display:flex;align-items:center;gap:13px;padding:13px 15px;border-radius:16px;text-decoration:none;transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease}
+.wifi-promo-action:hover{transform:translateY(-2px)}
+.wifi-promo-action-primary{color:#06251d;background:linear-gradient(110deg,#a6f1d1,#66dcae);box-shadow:0 10px 25px #26c58b2b}
+.wifi-promo-action-primary:hover{box-shadow:0 14px 30px #26c58b48}
+.wifi-promo-action-secondary{color:#f5fbff;background:#ffffff0b;border:1px solid #ffffff20}
+.wifi-promo-action-secondary:hover{border-color:#8be6c277;background:#ffffff12}
+.wifi-promo-action-icon{width:43px;height:43px;flex:0 0 43px;display:grid;place-items:center;border-radius:12px;background:#ffffff55}
+.wifi-promo-action-secondary .wifi-promo-action-icon{color:#91e8c4;background:#1b554b}
+.wifi-promo-action-copy{min-width:0;display:grid;gap:4px}
+.wifi-promo-action-copy strong{font-size:14px;font-weight:800;line-height:1.2}
+.wifi-promo-action-copy small{font-size:11px;opacity:.78;line-height:1.3}
+.wifi-promo-arrow{margin-left:auto;flex:0 0 auto;opacity:.8}
+.wifi-promo-footnote{margin:24px 0 0;color:#8298a8;font-size:11px;letter-spacing:.3px}
+@media(max-width:380px){.wifi-promo-card{padding:25px 18px 22px;border-radius:22px}.wifi-promo-action{gap:10px;padding:12px}.wifi-promo-action-copy strong{font-size:13px}.wifi-promo-action-copy small{font-size:10px}}
+@media(prefers-reduced-motion:reduce){.wifi-promo-action{transition:none}}
